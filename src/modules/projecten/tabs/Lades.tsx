@@ -1,3 +1,4 @@
+import { Help } from '../../../core/kit'
 import { supabase } from '../../../core/supabase'
 import { useQuery } from '../../../core/useQuery'
 import { DataTable } from '../../../core/DataTable'
@@ -12,7 +13,7 @@ export function Lades({ dvId }: { dvId: string }) {
   return (
     <>
       <ErrorBox error={q.error} />
-      <p className="muted">Bestellengte (NL): diepte − 7 mm (Movento − 26 mm), afgerond naar de standaardlengte eronder. Zijkant leeg = M bij hoogte D en C.</p>
+      <Help>Bestellengte (NL): diepte − 7 mm (Movento − 26 mm), afgerond naar de standaardlengte eronder. Zijkant leeg = M bij hoogte D en C.</Help>
       <DataTable
         rows={q.data ?? []}
         rowKey={(r) => r.id}

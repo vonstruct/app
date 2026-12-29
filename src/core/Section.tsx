@@ -1,62 +1,35 @@
 import type { ReactNode } from 'react'
-import { Link, useLocation } from 'react-router'
+import { useLocation } from 'react-router'
+import { PageHead, Tiles, type TileItem } from './kit'
 
 /**
- * Een menu-onderdeel met tabs. Elke tab is een eigen adres, zodat links en terugknop werken.
- * Menu sinds 29/12/2026: Overzicht · Bestellingen · Agenda · de lopende projecten · VON · Beheer (Layout.tsx). Elk ding heeft één thuis.
+ * Een pagina met kop en keuzes (tegels). Elke keuze is een eigen adres, zodat links en terugknop werken.
+ * Menu: Overzicht · Projecten · Bestellen · Agenda · Relaties · VON · Beheer (Layout.tsx). Elk ding heeft één thuis.
  */
-export type Tab = { to: string; label: string }
+export type Tab = TileItem & { to: string }
 export const AGENDA: Tab[] = [
-  { to: '/agenda', label: 'Agenda' },
-  { to: '/opdrachten', label: 'Opdrachten' },
-  { to: '/capaciteit', label: 'Capaciteit' },
-]
-export const INKOOP: Tab[] = [
-  { to: '/bestellingen', label: 'Bestellingen' },
-  { to: '/bestellingen?tab=mailbox', label: 'Uit je mailbox' },
-  { to: '/facturen?tab=aankoop', label: 'Aankoopfacturen' },
+  { key: 'agenda', to: '/agenda', label: 'Agenda', icon: 'cal', tone: 'klant' },
+  { key: 'opdrachten', to: '/opdrachten', label: 'Opdrachten', icon: 'hammer', tone: 'bestellen' },
+  { key: 'capaciteit', to: '/capaciteit', label: 'Capaciteit', icon: 'chart', tone: 'ophalen' },
+  { key: 'taken', to: '/taken', label: 'Taken', icon: 'clip', tone: 'taken' },
 ]
 export const PROJECTEN: Tab[] = [
-  { to: '/projecten', label: 'Projecten' },
-  { to: '/facturen', label: 'Verkoopfacturen' },
-  { to: '/cijfers', label: 'Cijfers' },
+  { key: 'projecten', to: '/projecten', label: 'Projecten', icon: 'kast', tone: 'klant' },
+  { key: 'facturen', to: '/facturen', label: 'Facturen', icon: 'euro', tone: 'betalen' },
+  { key: 'cijfers', to: '/cijfers', label: 'Cijfers', icon: 'chart', tone: 'prijs' },
 ]
-export const INBOX: Tab[] = [{ to: '/inbox', label: 'Mails' }]
-export const SETTINGS: Tab[] = [
-  { to: '/instellingen', label: 'Overzicht' },
-  { to: '/regels', label: 'Rekenregels' },
-  { to: '/mails', label: 'Verstuurd door de app' },
-  { to: '/portaal', label: 'Portaal (voorbeeld)' },
-]
+export const BEHEER = { to: '/beheer', label: 'Beheer' }
 
-/** actief = zelfde pad, en (als de tab een ?tab= heeft) dezelfde tab */
-function useIsOn() {
+export function SectionTabs({ tabs, label }: { tabs: Tab[]; label: string }) {
   const loc = useLocation()
-  return (to: string) => {
-    const [path, q] = to.split('?')
-    const tab = new URLSearchParams(q ?? '').get('tab'), cur = new URLSearchParams(loc.search).get('tab')
-    return loc.pathname === path && (tab ?? null) === (cur ?? null)
-  }
+  return <Tiles small items={tabs} active={tabs.find((t) => t.to === loc.pathname)?.key} label={label} />
 }
 
-/** Enkel de tabbalk (voor pagina's met een eigen kop, zoals Projecten). */
-export function SectionTabs({ tabs }: { tabs: Tab[] }) {
-  const isOn = useIsOn()
-  return <nav className="section-tabs">{tabs.map((t) => <Link key={t.to} to={t.to} className={isOn(t.to) ? 'on' : ''}>{t.label}</Link>)}</nav>
-}
-
-export function Section({ title, intro, tabs, children }: { title: string; intro?: string; tabs: Tab[]; children: ReactNode }) {
-  const isOn = useIsOn()
+export function Section({ title, help, tabs, back, actions, children }: { title: string; help?: ReactNode; tabs?: Tab[]; back?: { to: string; label: string }; actions?: ReactNode; children: ReactNode }) {
   return (
     <section className="section">
-      <div className="section-head">
-        <div className="vd-date">{new Date().toLocaleDateString('nl-BE', { weekday: 'long', day: 'numeric', month: 'long' })}</div>
-        <h1>{title}</h1>
-        {intro && <p className="muted">{intro}</p>}
-      </div>
-      {tabs.length > 1 && <nav className="section-tabs">
-        {tabs.map((t) => <Link key={t.to} to={t.to} className={isOn(t.to) ? 'on' : ''}>{t.label}</Link>)}
-      </nav>}
+      <PageHead title={title} help={help} back={back}>{actions}</PageHead>
+      {tabs && tabs.length > 1 && <SectionTabs tabs={tabs} label={title} />}
       <div className="section-body">{children}</div>
     </section>
   )

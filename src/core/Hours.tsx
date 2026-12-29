@@ -57,7 +57,7 @@ export function HoursQuickAdd({ project, jobId, onClose, onSaved }: { project?: 
   }
 
   return (
-    <div className="survey-overlay" onClick={onClose}>
+    <div className="survey-overlay skin" onClick={onClose}>
       <form className="panel new-lead hours-add" onClick={(e) => e.stopPropagation()} onSubmit={save}>
         <h2>Uren invullen</h2>
         {job && <p className="muted small">Opdracht: {job.title}</p>}

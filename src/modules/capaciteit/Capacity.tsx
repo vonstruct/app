@@ -1,3 +1,4 @@
+import { Help } from '../../core/kit'
 import { Link } from 'react-router'
 import { supabase } from '../../core/supabase'
 import { useQuery } from '../../core/useQuery'
@@ -19,6 +20,7 @@ export function Capacity() {
         <span><small>Ingepland, komende 8 weken</small><b>{(q.data ?? []).slice(0, 8).reduce((a, w) => a + Number(w.planned_days), 0)} dagen</b></span>
         <span><small>Beschikbaar, komende 8 weken</small><b>{(q.data ?? []).slice(0, 8).reduce((a, w) => a + Number(w.capacity_days), 0)} dagen</b></span>
       </div>
+      <div className="cap-list">
       {(q.data ?? []).map((w) => {
         const pct = Math.min(100, (Number(w.planned_days) / Number(w.capacity_days || 5)) * 100)
         const over = Number(w.planned_days) > Number(w.capacity_days)
@@ -29,13 +31,14 @@ export function Capacity() {
             <div className="cap-num">{w.planned_days} / {w.capacity_days} d</div>
             <div className="cap-what small">
               {w.install_projects.map((p) => <Link key={p.code} to={`/projecten/${p.code}`} className="jo-pill warn">Plaatsing {p.code}</Link>)}
-              {w.jobs.map((j, i) => <span key={i} className={'jo-pill ' + (j.me ? '' : 'muted')}>{j.me ? '' : '👷 '}{j.title} · {j.days} d</span>)}
+              {w.jobs.map((j, i) => <span key={i} className={'jo-pill ' + (j.me ? '' : 'muted')}>{j.title} · {j.days} d</span>)}
               {!w.install_projects.length && !w.jobs.length && <span className="muted">vrij</span>}
             </div>
           </div>
         )
       })}
-      <p className="muted small">Beschikbare dagen, dagen per plaatsing en het maximum aantal plaatsingen per week: <RuleLink s="Capaciteit" />.</p>
+      </div>
+      <p><Help>Beschikbare dagen, dagen per plaatsing en het maximum aantal plaatsingen per week: <RuleLink s="Capaciteit" />.</Help></p>
     </div>
   )
 }

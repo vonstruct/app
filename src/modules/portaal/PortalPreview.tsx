@@ -20,8 +20,6 @@ export function PortalPreview() {
   const list = people[role] ?? []
   return (
     <>
-      <h1>Portaal</h1>
-      <p className="crumbs">Zo zien klanten, je productiepartner en onderaannemers het portaal na het inloggen.</p>
       <Tabs
         tabs={[
           { id: 'klant', label: 'Klant' },

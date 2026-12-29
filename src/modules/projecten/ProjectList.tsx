@@ -1,74 +1,73 @@
-import { PROJECTEN, SectionTabs } from '../../core/Section'
 import { useEffect, useState } from 'react'
-import { useSearchParams } from 'react-router'
-import { supabase } from '../../core/supabase'
+import { Link, useSearchParams } from 'react-router'
+import { PROJECTEN, SectionTabs } from '../../core/Section'
+import { Icon, type IconName } from '../../core/icons'
+import { Empty, PageHead, Tiles } from '../../core/kit'
+import { ProjectThumb, useProjectImages } from '../../core/ProjectThumb'
 import { ErrorBox, Loading } from '../../core/ui'
-import { gatesOf, ProjectCard, usePhases, useProjects, type ProjectPlanning, type ProjectProgress } from '../../core/projects'
+import { useToday } from '../../core/today'
+import { gatesOf, installLabel, usePhases, useProjects, type ProjectRow } from '../../core/projects'
 import { openNew } from '../../core/NewMenu'
-import { Pipeline } from './Pipeline'
 
-type Filter = 'lopend' | 'alle' | 'afgesloten'
+/** Pictogram per fase, overal hetzelfde (lijst en projectpagina). */
+export const PHASE_ICON: Record<string, IconName> = { lead: 'chat', design: 'pen', quote: 'doc', signed: 'clip', production: 'saw', installation: 'hammer' }
 
+/** Projecten (29/12/2026): tegels = de 6 fasen als filter, kaarten zoals op het Overzicht. De cijfers van een project staan op de projectpagina. */
 export function ProjectList() {
   const q = useProjects()
   const ph = usePhases()
-  const [filter, setFilter] = useState<Filter>('lopend')
+  const today = useToday<{ project_code: string | null; prio: number; category: string }>()
   const [search, setSearch] = useState('')
-  // ?nieuw=<client_id> (oude links) opent meteen "Aanvraag of project" voor die klant
   const [params, setParams] = useSearchParams()
+  // ?nieuw=<client_id> (oude links) opent meteen "Aanvraag of project" voor die klant
   const newFor = params.get('nieuw')
   useEffect(() => { if (newFor) { openNew({ kind: 'aanvraag', client: newFor }); setParams({}, { replace: true }) } }, [newFor, setParams])
-  const [plan, setPlan] = useState<Record<string, ProjectPlanning>>({})
-  const [prog, setProg] = useState<Record<string, ProjectProgress>>({})
-  useEffect(() => { supabase.from('app_project_progress').select('*').then(({ data }) => setProg(Object.fromEntries(((data ?? []) as ProjectProgress[]).map((r) => [r.project_code, r])))) }, [])
-  useEffect(() => { supabase.from('app_project_planning').select('*').then(({ data }) => setPlan(Object.fromEntries(((data ?? []) as ProjectPlanning[]).map((r) => [r.project_code, r])))) }, [])
-  const all = q.data ?? []
+  const phase = params.get('fase')
+  const gates = gatesOf(ph.data ?? [])
+  const stageOf = (p: ProjectRow) => (p.phase_active === false ? 'af' : p.stage ?? p.phase)
   const needle = search.trim().toLowerCase()
+  const all = q.data ?? []
   const rows = all
-    .filter((p) => (filter === 'alle' ? true : filter === 'lopend' ? p.phase_active !== false : p.phase_active === false))
-    .filter((p) => !needle || [p.project_code, p.title, p.client_name, p.site_city, p.scene_title].some((v) => (v ?? '').toLowerCase().includes(needle)))
-  const count = (f: Filter) => all.filter((p) => (f === 'alle' ? true : f === 'lopend' ? p.phase_active !== false : p.phase_active === false)).length
+    .filter((p) => (needle ? [p.project_code, p.title, p.client_name, p.site_city, p.scene_title].some((v) => (v ?? '').toLowerCase().includes(needle)) : phase ? stageOf(p) === phase : p.phase_active !== false))
+    .sort((a, b) => (b.stage_sort ?? b.phase_sort ?? 0) - (a.stage_sort ?? a.phase_sort ?? 0))
+  const images = useProjectImages(rows.slice(0, 60).map((p) => p.project_code))
+  const points = (code: string) => (today.data?.items ?? []).filter((f) => f.project_code === code && f.category !== 'systeem' && f.prio < 3)
 
   return (
     <section>
-      <div className="page-head vd-pagehead">
-        <div>
-          <div className="vd-date">{new Date().toLocaleDateString('nl-BE', { weekday: 'long', day: 'numeric', month: 'long' })}</div>
-          <h1>Projecten</h1>
-          <p className="muted">Nieuwe aanvraag of project: knop <b>+ Nieuw</b> bovenaan. Gebruik de projectcode in PaletteCAD: elke upload wordt dan een nieuwe versie van dat project.</p>
-        </div>
-        <div className="toolbar">
-          <input className="search-input" placeholder="Zoek op code, klant, gemeente…" value={search} onChange={(e) => setSearch(e.target.value)} />
-        </div>
-      </div>
-      <SectionTabs tabs={PROJECTEN} />
-      <div className="segmented">
-        {(['lopend', 'alle', 'afgesloten'] as Filter[]).map((f) => (
-          <button key={f} className={f === filter ? 'on' : ''} onClick={() => setFilter(f)}>
-            {f === 'lopend' ? 'Lopend' : f === 'alle' ? 'Alle' : 'Afgesloten'} <span>{count(f)}</span>
-          </button>
-        ))}
-      </div>
+      <PageHead title="Projecten" help={<>Een nieuw project maak je met de gouden <b>+</b>. Vul de projectcode in PaletteCAD in: elke upload wordt dan een nieuwe versie van dat project.</>}>
+        <input className="search-input" type="search" placeholder="Zoeken" aria-label="Zoek op code, klant of gemeente" value={search} onChange={(e) => setSearch(e.target.value)} />
+      </PageHead>
+      <SectionTabs tabs={PROJECTEN} label="Projecten" />
       <ErrorBox error={q.error ?? ph.error} />
-      {!q.loading && !ph.loading && (
-        <details className="pipe-box panel vd-panel">
-          <summary className="vd-h"><h2>Pijplijn per fase</h2><span className="vd-more">openen</span></summary>
-          <Pipeline projects={all.filter((p) => p.phase_active !== false)} gates={gatesOf(ph.data ?? [])} />
-        </details>
-      )}
-      {q.loading || ph.loading ? (
-        <Loading />
-      ) : rows.length === 0 ? (
-        <p className="muted">Geen projecten.</p>
-      ) : (
-        <section className="panel vd-panel pl-panel">
-          <div className="vd-h"><h2>{filter === 'lopend' ? 'Lopende projecten' : filter === 'alle' ? 'Alle projecten' : 'Afgesloten projecten'}</h2><span className="vd-more">{rows.length}</span></div>
-        <div className="pcards">
-          {rows.map((p) => (
-            <ProjectCard key={p.project_id} p={p} phases={ph.data ?? []} onSaved={q.reload} planning={plan[p.project_code]} progress={prog[p.project_code]} />
-          ))}
-        </div>
-        </section>
+      {q.loading || ph.loading ? <Loading /> : (
+        <>
+          <Tiles label="Fasen" active={needle ? undefined : phase ?? undefined} onPick={(k) => { setSearch(''); setParams(k === phase ? {} : { fase: k }, { replace: true }) }}
+            items={[...gates.map((g) => ({ key: g.phase, label: g.label, icon: PHASE_ICON[g.phase] ?? 'clip', tone: 'klant' as const, n: all.filter((p) => stageOf(p) === g.phase).length })),
+              { key: 'af', label: 'Afgesloten', icon: 'check' as const, tone: 'taken' as const, n: all.filter((p) => stageOf(p) === 'af').length }]} />
+          {!rows.length ? <Empty>Geen projecten</Empty> : (
+            <ul className="pl-grid">
+              {rows.map((p) => {
+                const cur = p.phase_active === false ? 99 : p.stage_sort ?? p.phase_sort ?? 0, todo = points(p.project_code)
+                const when = p.install_start || p.target_install_week ? installLabel(p) : null
+                return (
+                  <li key={p.project_id}>
+                    <Link to={`/projecten/${encodeURIComponent(p.project_code)}`} className="pl-card">
+                      <span className="pl-img"><ProjectThumb url={images[p.project_code]} title={p.title} />{todo.length > 0 && <span className={'k-n' + (todo.some((f) => f.prio === 1) ? ' late' : '')} title={`${todo.length} te doen`}>{todo.length}</span>}</span>
+                      <span className="pl-body">
+                        <b>{p.client_name || p.title || p.scene_title || p.project_code}</b>
+                        <span className="muted">{[p.client_name ? p.title : null, p.site_city].filter(Boolean).join(', ') || p.project_code}</span>
+                        <span className="pl-line"><Icon n={p.phase_active === false ? 'check' : PHASE_ICON[p.stage ?? ''] ?? 'clip'} />{p.phase_label}</span>
+                        <span className="ozv-bars" aria-hidden="true">{gates.map((g) => <i key={g.phase} className={g.sort < cur ? 'done' : g.sort === cur ? 'now' : ''} />)}</span>
+                        {when && <span className="pl-line"><Icon n="cal" />{when}</span>}
+                      </span>
+                    </Link>
+                  </li>
+                )
+              })}
+            </ul>
+          )}
+        </>
       )}
     </section>
   )

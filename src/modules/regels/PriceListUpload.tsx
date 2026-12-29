@@ -1,3 +1,4 @@
+import { Help } from '../../core/kit'
 import { useState } from 'react'
 import { supabase } from '../../core/supabase'
 import { useQuery } from '../../core/useQuery'
@@ -30,13 +31,12 @@ export function PriceListUpload() {
   }
   return (
     <div className="card rule">
-      <p className="sentence"><b>Prijslijst opladen</b> — de prijzen gelden meteen voor nieuwe berekeningen (na je eigen prijs en Du Pont). Herbereken een ontwerpversie om ze in de kosten te zien.</p>
+      <h2>Prijslijst opladen <Help>De prijzen gelden meteen voor nieuwe berekeningen (na je eigen prijs en Du Pont). Herbereken een ontwerpversie om ze in de kosten te zien. Formaat: Häfele "Artikeldaten" (zoals Häfele die mailt, .zip of .txt). Andere leveranciers: stuur een voorbeeld.</Help></h2>
       <div className="toolbar">
         <select value={supplier} onChange={(e) => setSupplier(e.target.value)}>{(sq.data ?? []).map((s) => <option key={s.name}>{s.name}</option>)}</select>
         <input type="file" accept=".zip,.txt,.csv" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
         <button className="primary" disabled={!file || busy} onClick={run}>{busy ? 'Inlezen… (tot 1 min)' : 'Inlezen'}</button>
       </div>
-      <p className="muted small">Formaat: Häfele "Artikeldaten" (zoals Häfele die mailt, .zip of .txt). Andere leveranciers: stuur mij een voorbeeld.</p>
       {(iq.data ?? []).length > 0 && (
         <ul className="small muted" style={{ margin: '6px 0 0', paddingLeft: 18 }}>
           {(iq.data ?? []).map((i) => (

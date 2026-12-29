@@ -24,7 +24,7 @@ const created = (kind: NewKind) => window.dispatchEvent(new CustomEvent('nieuw-c
 const CHOICES: { kind: NewKind; label: string; help: string }[] = [
   { kind: 'aanvraag', label: 'Aanvraag of project', help: 'Iemand vraagt iets, of een project dat al loopt' },
   { kind: 'afspraak', label: 'Afspraak', help: 'Een gesprek met de klant, in je agenda' },
-  { kind: 'todo', label: 'Te doen', help: 'Een taak voor jezelf, of werk voor een onderaannemer of Vlinth' },
+  { kind: 'todo', label: 'Te doen', help: 'Een taak voor jezelf, of werk voor een onderaannemer of partner' },
 ]
 
 export function NewMenu() {
@@ -115,23 +115,23 @@ function NewTodo({ project, projects, onClose }: { project?: string; projects: P
 
   if (job) return <JobEditor draft={job} onClose={onClose} onSaved={() => { created('todo'); onClose() }} />
   return (
-    <div className="survey-overlay" onClick={onClose}>
+    <div className="survey-overlay skin" onClick={onClose}>
       <form className="panel new-lead nr" onClick={(e) => e.stopPropagation()} onSubmit={save}>
         <h2>Te doen</h2>
         <div className="form-grid">
-          <label className="wide">Wat moet er gebeuren?<input autoFocus value={what} onChange={(e) => setWhat(e.target.value)} placeholder="bv. Christel terugbellen · Plaatsing keuken · Staal ophalen" /></label>
+          <label className="wide">Wat moet er gebeuren?<input autoFocus value={what} onChange={(e) => setWhat(e.target.value)} placeholder="bv. Klant terugbellen · Plaatsing keuken · Staal ophalen" /></label>
           <label className="wide">Project<select value={proj} onChange={(e) => setProj(e.target.value)}><option value="">(geen project)</option>{projects.map((p) => <option key={p.project_code} value={p.project_code}>{p.project_code} · {p.client_name ?? p.title ?? ''}</option>)}{proj && !projects.some((p) => p.project_code === proj) && <option value={proj}>{proj}</option>}</select></label>
         </div>
         <div className="nr-row">
           <span className="nr-lbl">Wie?</span>
-          <div className="seg"><button type="button" className={who === 'ik' ? 'on' : ''} onClick={() => setWho('ik')}>Ik zelf</button><button type="button" className={who === 'ander' ? 'on' : ''} onClick={() => setWho('ander')}>Onderaannemer of Vlinth</button></div>
+          <div className="seg"><button type="button" className={who === 'ik' ? 'on' : ''} onClick={() => setWho('ik')}>Ik zelf</button><button type="button" className={who === 'ander' ? 'on' : ''} onClick={() => setWho('ander')}>Onderaannemer of partner</button></div>
         </div>
         <div className="nr-row">
           <span className="nr-lbl">Wanneer?</span>
           <div className="seg"><button type="button" className={when === 'tegen' ? 'on' : ''} onClick={() => setWhen('tegen')}>Tegen een datum</button><button type="button" className={when === 'dag' ? 'on' : ''} onClick={() => setWhen('dag')}>Op een vaste dag</button></div>
           <DateInput value={date} onChange={(e) => setDate(e.target.value)} />
         </div>
-        <p className="muted small">{isTask ? 'Wordt een taak op Overzicht. Afvinken als het gedaan is.' : 'Wordt een opdracht in de agenda' + (who === 'ander' ? ', en in het portaal van de onderaannemer of Vlinth, die bevestigt.' : '.') + ' Je kiest zo meteen het dagdeel en de details.'}</p>
+        <p className="muted small">{isTask ? 'Wordt een taak op Overzicht. Afvinken als het gedaan is.' : 'Wordt een opdracht in de agenda' + (who === 'ander' ? ', en in het portaal van de onderaannemer of partner, die bevestigt.' : '.') + ' Je kiest zo meteen het dagdeel en de details.'}</p>
         {err && <p className="error">{err}</p>}
         <div className="survey-nav"><button type="button" onClick={onClose}>Annuleren</button><button className="primary" disabled={busy}>{isTask ? (busy ? 'Bewaren…' : 'Bewaren') : 'Verder'}</button></div>
       </form>

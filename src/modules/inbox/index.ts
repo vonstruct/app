@@ -1,6 +1,6 @@
 import { createElement } from 'react'
 import type { AppModule } from '../../core/module'
-import { INBOX, Section } from '../../core/Section'
+import { BEHEER, Section } from '../../core/Section'
 import { lazyPage } from '../../core/lazy'
 
 const Inbox = lazyPage(() => import('./Inbox'), 'Inbox')
@@ -11,6 +11,6 @@ const inbox: AppModule = {
   label: 'Inbox',
   path: '/inbox',
   inMenu: false,
-  routes: [{ path: '/inbox', element: createElement(Section, { title: 'Mails', tabs: INBOX, children: createElement(Inbox) }) }],
+  routes: [{ path: '/inbox', element: createElement(Section, { title: 'Mails', back: BEHEER, children: createElement(Inbox) }) }],
 }
 export default inbox

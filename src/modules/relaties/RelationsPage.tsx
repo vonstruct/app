@@ -5,13 +5,14 @@ import { supabase } from '../../core/supabase'
 import { toast } from '../../core/toast'
 import { RelationCards } from './RelationCards'
 import { EditableTable, type EditCol } from '../../core/EditableTable'
-import { Tabs } from '../../core/ui'
+import { Icon, type IconName } from '../../core/icons'
+import { IconBtn, PageHead, Tiles, type Tone } from '../../core/kit'
 
-type Section = { id: string; label: string; table: string; intro: string; columns: EditCol[]; orderBy: string; newRow: Record<string, unknown>; canDelete: boolean }
+type Section = { id: string; label: string; icon: IconName; tone: Tone; table: string; intro: string; columns: EditCol[]; orderBy: string; newRow: Record<string, unknown>; canDelete: boolean }
 
 const SECTIONS: Section[] = [
   {
-    id: 'klanten', label: 'Klanten', table: 'clients', orderBy: 'client_number', newRow: { last_name: 'Nieuwe klant' }, canDelete: false,
+    id: 'klanten', icon: 'person', tone: 'klant', label: 'Klanten', table: 'clients', orderBy: 'client_number', newRow: { last_name: 'Nieuwe klant' }, canDelete: false,
     intro: 'Iemand met enkel een aanvraag is een aanvrager; hij wordt klant zodra je hem een offerte verstuurt (of al gefactureerd is in Yuki). Ze komen vanzelf binnen: elke nacht uit Yuki, bij een nieuwe aanvraag (Bookings) en bij de eerste upload uit PaletteCAD. Bestaande gegevens worden nooit overschreven door Yuki, enkel lege velden aangevuld.',
     columns: [
       { key: 'client_number', label: 'Nr', type: 'number', width: 60 },
@@ -27,7 +28,7 @@ const SECTIONS: Section[] = [
     ],
   },
   {
-    id: 'partners', label: 'Partners', table: 'partners', orderBy: 'name', newRow: { name: 'Nieuwe partner' }, canDelete: true,
+    id: 'partners', icon: 'saw', tone: 'taken', label: 'Partners', table: 'partners', orderBy: 'name', newRow: { name: 'Nieuwe partner' }, canDelete: true,
     intro: 'Productiepartners, bijvoorbeeld voor het zagen en frezen van de platen. Met een e-mailadres krijgt de partner toegang tot het partnerportaal.',
     columns: [
       { key: 'name', label: 'Naam' },
@@ -40,7 +41,7 @@ const SECTIONS: Section[] = [
     ],
   },
   {
-    id: 'onderaannemers', label: 'Onderaannemers', table: 'subcontractors', orderBy: 'name', newRow: { name: 'Nieuwe onderaannemer', trade: 'contractor', active: true }, canDelete: true,
+    id: 'onderaannemers', icon: 'hammer', tone: 'bestellen', label: 'Onderaannemers', table: 'subcontractors', orderBy: 'name', newRow: { name: 'Nieuwe onderaannemer', trade: 'contractor', active: true }, canDelete: true,
     intro: 'Plaatsers, elektricien, schilder … Met een e-mailadres krijgen ze toegang tot hun jobs in het portaal.',
     columns: [
       { key: 'name', label: 'Naam' },
@@ -63,29 +64,19 @@ export function RelationsPage() {
   const view = params.get('view') === 'tabel' || (fid && fkey) ? 'tabel' : 'kaarten'
   const [adding, setAdding] = useState(false)
   const [ver, setVer] = useState(0)
-  const NEW: Record<string, string> = { klanten: '+ Nieuwe klant', partners: '+ Nieuwe partner', onderaannemers: '+ Nieuwe onderaannemer' }
   return (
     <section>
-      <div className="page-head">
-        <div>
-          <h1>Relaties</h1>
-          <p className="muted">{sec.intro}</p>
-        </div>
-        <div className="rel-head-acts">
-        <button className="primary" onClick={() => setAdding(true)}>{NEW[sec.id]}</button>
+      <PageHead title="Relaties" help={sec.intro}>
+        <button className="primary" onClick={() => setAdding(true)}><Icon n="plus" w={2.2} />Nieuw</button>
         {sec.id === 'klanten' && <YukiClients onDone={() => setVer((v) => v + 1)} />}
-        <div className="segmented small">
-          <button className={view === 'kaarten' ? 'on' : ''} onClick={() => setParams({ tab: sec.id }, { replace: true })}>Kaarten</button>
-          <button className={view === 'tabel' ? 'on' : ''} onClick={() => setParams({ tab: sec.id, view: 'tabel' }, { replace: true })}>Bewerken (tabel)</button>
-        </div>
-        </div>
-      </div>
-      <Tabs tabs={SECTIONS.map((s) => ({ id: s.id, label: s.label }))} active={sec.id} onChange={(id) => { setAdding(false); setParams(view === 'tabel' ? { tab: id, view: 'tabel' } : { tab: id }, { replace: true }) }} />
+        <IconBtn icon="pen" label={view === 'tabel' ? 'Terug naar de kaarten' : 'Bewerken in een tabel'} on={view === 'tabel'} onClick={() => setParams(view === 'tabel' ? { tab: sec.id } : { tab: sec.id, view: 'tabel' }, { replace: true })} />
+      </PageHead>
+      <Tiles small label="Soort" active={sec.id} items={SECTIONS.map((s) => ({ key: s.id, label: s.label, icon: s.icon, tone: s.tone }))}
+        onPick={(id) => { setAdding(false); setParams(view === 'tabel' ? { tab: id, view: 'tabel' } : { tab: id }, { replace: true }) }} />
       {adding && <NewRelation key={sec.id} table={sec.table as RelTable} onCancel={() => setAdding(false)} onDone={() => { setAdding(false); setVer((v) => v + 1) }} />}
       {view === 'kaarten' ? (
         <RelationCards key={sec.table + ver} table={sec.table as 'clients' | 'subcontractors' | 'partners'} onEdit={(id) => setParams({ tab: sec.id, view: 'tabel', focus: `${id}:${sec.table === 'clients' ? 'last_name' : 'name'}` }, { replace: true })} />
       ) : (<>
-      <p className="muted small">Klik in een cel om te wijzigen. Alles wordt meteen bewaard.</p>
       {fid && fkey && <p className="notice">Vul het gemarkeerde veld in en druk op Enter.</p>}
       <EditableTable
         key={sec.id + ver}
@@ -111,5 +102,5 @@ function YukiClients({ onDone }: { onDone: () => void }) {
     if (error || data?.error) { toast(error?.message ?? data.error, 'err'); return }
     toast(data.created ? `${data.created} nieuwe klant(en) uit Yuki` : 'Alles al bijgewerkt')
     onDone()
-  }}>{busy ? 'Ophalen…' : 'Klanten ophalen uit Yuki'}</button>
+  }}><Icon n="refresh" />{busy ? 'Ophalen…' : 'Yuki'}</button>
 }

@@ -2,7 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { HoursQuickAdd } from '../../core/Hours'
 import { Icon } from '../../core/icons'
-import { ProjectThumb } from '../../core/ProjectThumb'
+import { PageHead } from '../../core/kit'
+import { ProjectThumb, useProjectImages } from '../../core/ProjectThumb'
 import { invokeAgenda, supabase } from '../../core/supabase'
 import { useQuery } from '../../core/useQuery'
 import { useToday } from '../../core/today'
@@ -38,27 +39,6 @@ function useUndo() {
   }, [])
   const el = t && <div className="vd-toast" role="status"><span>{t.text}</span>{t.undo && <button onClick={() => { t.undo!(); setT(null) }}>Ongedaan maken</button>}</div>
   return { show, el }
-}
-
-/** Per project de laatste render, anders de laatste foto. */
-function useImages(codes: string[]) {
-  const [urls, setUrls] = useState<Record<string, string>>({})
-  const k = codes.join(',')
-  useEffect(() => {
-    if (!k) return
-    let on = true
-    ;(async () => {
-      const { data } = await supabase.from('project_documents').select('project_code,kind,path').in('project_code', k.split(',')).in('kind', ['Render', 'Foto']).eq('archived', false).like('mime', 'image/%').order('kind', { ascending: false }).order('created_at', { ascending: false }).limit(200)
-      const first = new Map<string, string>()
-      for (const d of (data ?? []) as { project_code: string; path: string }[]) if (!first.has(d.project_code)) first.set(d.project_code, d.path)
-      if (!first.size) return
-      const { data: s } = await supabase.storage.from('project-uploads').createSignedUrls([...first.values()], 3600)
-      const by = new Map((s ?? []).map((x) => [x.path, x.signedUrl]))
-      if (on) setUrls(Object.fromEntries([...first].flatMap(([c, p]) => (by.get(p) ? [[c, by.get(p)!]] : []))))
-    })().catch(() => undefined)
-    return () => { on = false }
-  }, [k])
-  return urls
 }
 
 type Visit = { id: string; name: string; what: string; time: string; day: string; to: string }
@@ -98,7 +78,7 @@ export function Overzicht() {
   const [sub, setSub] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const undo = useUndo()
-  const images = useImages((projects.data ?? []).map((p) => p.project_code))
+  const images = useProjectImages((projects.data ?? []).map((p) => p.project_code))
   const isToday = isoToday()
 
   useEffect(() => { const j = params.get('uren'); if (j) { setHours({ job: j }); setParams((p) => { p.delete('uren'); return p }, { replace: true }) } }, [params, setParams])
@@ -229,7 +209,7 @@ export function Overzicht() {
   const list = cards.filter((c) => c.cat === cat)
   return (
     <section className="ozv">
-      <h1>Overzicht</h1>
+      <PageHead title="Overzicht" />
       {hours && <HoursQuickAdd jobId={hours.job} onClose={() => setHours(null)} onSaved={() => today.reload()} />}
       <div className="ozv-body">
         <div className="ozv-clients" aria-label="Klanten">

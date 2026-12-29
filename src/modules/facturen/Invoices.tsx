@@ -4,6 +4,8 @@ import { supabase } from '../../core/supabase'
 import { useQuery } from '../../core/useQuery'
 import { ErrorBox, Loading } from '../../core/ui'
 import { fmtEur } from '../../core/format'
+import { Icon } from '../../core/icons'
+import { Empty } from '../../core/kit'
 import { toast } from '../../core/toast'
 import { DateInput } from '../../core/DateInput'
 
@@ -60,21 +62,21 @@ export function Invoices({ project }: { project?: string }) {
           <button className={filter === 'open' ? 'on' : ''} onClick={() => setFilter('open')}>Te doen</button>
           <button className={filter === 'alles' ? 'on' : ''} onClick={() => setFilter('alles')}>Alles</button>
         </div>
-        {project && <button onClick={() => setAdding((a) => !a)}>+ Meerwerk / andere factuur</button>}
+        {project && <button onClick={() => setAdding((a) => !a)}><Icon n="plus" />Meerwerk</button>}
         <SyncButton onDone={q.reload} />
       </div>
       <ErrorBox error={q.error} />
       {adding && project && <NewInvoice project={project} onDone={() => { setAdding(false); q.reload() }} />}
-      {!rows.length && <p className="muted">{project ? 'Nog geen facturen. Na een ondertekende offerte verschijnt hier het betalingsschema.' : 'Niets te factureren of op te volgen.'}</p>}
+      {!rows.length && (project ? <p className="muted">Nog geen facturen. Na een ondertekende offerte verschijnt hier het betalingsschema.</p> : <Empty />)}
       {rows.map((i) => {
         const [lbl, cls] = STATE[i.state] ?? [i.state, '']
         const isOpen = open === i.id
         return (
           <div key={i.id} className={'order-row' + (isOpen ? ' open' : '')}>
             <div className="order-head" onClick={() => setOpen(isOpen ? null : i.id)}>
-              <span className={'jo-pill ' + cls}>{lbl}</span>
+              <span className="ovn-ico c-betalen"><Icon n="euro" /></span>
               <div className="order-main">
-                <strong>{i.label}</strong>
+                <strong>{i.label}</strong> <span className={'jo-pill ' + cls}>{lbl}</span>
                 <div className="muted small">
                   {!project && <><Link to={`/projecten/${i.project_code}?tab=facturen`} onClick={(e) => e.stopPropagation()}>{i.project_code}</Link>{i.client_name ? ' · ' + i.client_name : ''} · </>}
                   {i.invoice_number ? 'factuur ' + i.invoice_number : i.status === 'gepland' ? planned(i.kind) : 'nog geen factuur'}
@@ -115,7 +117,7 @@ function SyncButton({ onDone }: { onDone: () => void }) {
     setBusy(true)
     try { const r = await callYuki({ action: 'sync_payments', force: true }); toast(r.paid ? `${r.paid} betaling(en) verwerkt` : `Bijgewerkt · ${r.outstanding} openstaand in Yuki`); onDone() }
     catch (e) { toast(String((e as Error).message), 'err') } finally { setBusy(false) }
-  }}>{busy ? 'Ophalen…' : 'Betalingen ophalen (Yuki)'}</button>
+  }}><Icon n="refresh" />{busy ? 'Ophalen…' : 'Yuki'}</button>
 }
 
 /** Factuur maken in Yuki: pas na jouw klik. Concept = je kijkt na en verstuurt vanuit Yuki; meteen boeken = Rekenregels → Facturen. */

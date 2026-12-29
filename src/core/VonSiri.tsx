@@ -1,3 +1,4 @@
+import { Help } from './kit'
 import { useEffect, useState } from 'react'
 import { supabase } from './supabase'
 
@@ -92,7 +93,7 @@ export function VonSiri() {
   const active = (keys ?? []).filter((k) => !k.revoked_at)
   return (
     <div className="von-siri">
-      <p><b>VON via Siri</b>: zeg "Hey Siri, vraag VON", stel je vraag, Siri leest het antwoord voor. Ook met vergrendeld scherm, AirPods en in de auto. Via Siri kan VON enkel lezen en antwoorden.</p>
+      <p><b>VON via Siri</b> <Help>Zeg "Hey Siri, vraag VON", stel je vraag, Siri leest het antwoord voor. Ook met vergrendeld scherm, AirPods en in de auto. Via Siri kan VON enkel lezen en antwoorden.</Help></p>
       {fresh ? (
         <>
           <p className="notice small">Je sleutel is aangemaakt. Kopieer hem nu in de Opdrachten-app: hij wordt <b>maar één keer</b> getoond. Deel hem met niemand.</p>

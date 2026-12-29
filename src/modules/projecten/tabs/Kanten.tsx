@@ -1,3 +1,4 @@
+import { Help } from '../../../core/kit'
 import { supabase } from '../../../core/supabase'
 import { useQuery } from '../../../core/useQuery'
 import { DataTable } from '../../../core/DataTable'
@@ -12,7 +13,7 @@ export function Kanten({ dvId }: { dvId: string }) {
   return (
     <>
       <ErrorBox error={q.error} />
-      <p className="muted">Kantbreedte = plaatdikte (zweef en bestelbreedte 23/33/43 mm volgen in Supabase).</p>
+      <Help>Kantbreedte = plaatdikte (zweef en bestelbreedte 23/33/43 mm volgen in Supabase).</Help>
       <DataTable
         rows={q.data ?? []}
         columns={[

@@ -12,8 +12,8 @@ const Capacity = lazyPage(() => import('../capaciteit/Capacity'), 'Capacity')
  * Agenda = afspraken, opdrachten en capaciteit (7 nov 2026; vroeger "Planning", met ook bestellingen, facturen en taken).
  * Bestellingen en aankoopfacturen staan onder Inkoop, verkoopfacturen onder Projecten, taken op Vandaag (/taken blijft bereikbaar).
  */
-const intro = 'Afspraak = moment met mensen · Opdracht = werk dat iemand uitvoert en bevestigt · Capaciteit = hoeveel werk er per week ingepland is.'
-const wrap = (el: ReturnType<typeof createElement>, title = 'Agenda') => createElement(Section, { title, intro, tabs: AGENDA, children: el })
+const help = 'Afspraak = moment met mensen · Opdracht = werk dat iemand uitvoert en bevestigt · Capaciteit = hoeveel werk er per week ingepland is. De agenda toont Outlook van info@, Bookings en de planning uit je projecten; de kleur volgt de soort afspraak.'
+const wrap = (el: ReturnType<typeof createElement>, title = 'Agenda') => createElement(Section, { title, help, tabs: AGENDA, children: el })
 
 const planning: AppModule = {
   id: 'planning',
@@ -22,9 +22,9 @@ const planning: AppModule = {
   also: ['/opdrachten', '/capaciteit', '/taken'],
   routes: [
     { path: '/agenda', element: wrap(createElement(Agenda)) },
-    { path: '/opdrachten', element: wrap(createElement(JobsOverview)) },
-    { path: '/capaciteit', element: wrap(createElement(Capacity)) },
-    { path: '/taken', element: wrap(createElement(Tasks, { title: 'Taken' }), 'Taken') },
+    { path: '/opdrachten', element: wrap(createElement(JobsOverview), 'Opdrachten') },
+    { path: '/capaciteit', element: wrap(createElement(Capacity), 'Capaciteit') },
+    { path: '/taken', element: wrap(createElement(Tasks, {}), 'Taken') },
   ],
 }
 export default planning

@@ -1,4 +1,3 @@
-import { INKOOP, Section } from '../../core/Section'
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { supabase } from '../../core/supabase'
@@ -6,7 +5,8 @@ import { useQuery } from '../../core/useQuery'
 import { ErrorBox, Loading } from '../../core/ui'
 import { fmtEur } from '../../core/format'
 import { toast } from '../../core/toast'
-import { Orders } from './Orders'
+import { Icon } from '../../core/icons'
+import { Empty, Pills } from '../../core/kit'
 
 /**
  * Bestellingen uit de mailbox (tabel mail_documents, gevuld door Edge Function mail-docs): orderbevestigingen, facturen,
@@ -23,21 +23,6 @@ type Doc = {
 type P = { project_code: string; title: string | null; client_name: string | null }
 const KIND: Record<string, string> = { bestelling: 'Bestelling', levering: 'Levering', leveringsbon: 'Leveringsbon', aankoopfactuur: 'Factuur', offerte_leverancier: 'Offerte leverancier' }
 const d = (v: string | null | undefined) => (v ? new Date(v.length === 10 ? v + 'T12:00' : v).toLocaleDateString('nl-BE', { day: 'numeric', month: 'short', year: '2-digit' }) : '—')
-
-/** Inkoop › Bestellingen en Inkoop › Uit je mailbox (?tab=mailbox); de tabs komen uit de Section (menu Inkoop, 7 nov 2026). */
-export function OrdersPage() {
-  const [params] = useSearchParams()
-  const tab = params.get('tab') === 'mailbox' ? 'mailbox' : 'orders'
-  const n = useQuery<number>(async () => {
-    const { count } = await supabase.from('mail_documents').select('id', { count: 'exact', head: true }).in('status', ['nieuw', 'gelezen'])
-    return { data: count ?? 0, error: null }
-  }, [tab])
-  return (
-    <Section title="Bestellingen" tabs={INKOOP}>
-      {tab === 'orders' ? <>{n.data ? <p className="small"><Link to="/bestellingen?tab=mailbox">{n.data} {n.data === 1 ? 'document' : 'documenten'} uit je mailbox na te kijken →</Link></p> : null}<Orders /></> : <MailDocs />}
-    </Section>
-  )
-}
 
 export function MailDocs({ project }: { project?: string }) {
   const [params] = useSearchParams()
@@ -84,16 +69,12 @@ export function MailDocs({ project }: { project?: string }) {
   if (q.loading) return <Loading />
   return (
     <div className="orders maildocs">
-      {!project && <p className="muted small">Orderbevestigingen, facturen, leveringsbons en offertes van leveranciers uit je mailbox (info@ en olivier@): de bijlage wordt gelezen en gekoppeld aan het project als de klantnaam, het werfadres, de projectcode of het bestelnummer duidelijk is. De bestelling in het project wordt dan bijgewerkt of aangemaakt. Twijfel = hier na te kijken.</p>}
-      <div className="orders-bar">
-        <div className="seg">
-          <button className={filter === 'todo' ? 'on' : ''} onClick={() => setFilter('todo')}>Na te kijken ({count((x) => ['nieuw', 'gelezen'].includes(x.status))})</button>
-          <button className={filter === 'linked' ? 'on' : ''} onClick={() => setFilter('linked')}>Gekoppeld ({count((x) => x.status === 'gekoppeld')})</button>
-          <button className={filter === 'other' ? 'on' : ''} onClick={() => setFilter('other')}>Geen project ({count((x) => ['geen_project', 'genegeerd'].includes(x.status))})</button>
-        </div>
-      </div>
+      <Pills label="Welke documenten" active={filter} onPick={setFilter} items={[
+        { key: 'todo', label: 'Na te kijken', n: count((x) => ['nieuw', 'gelezen'].includes(x.status)) },
+        { key: 'linked', label: 'Gekoppeld', n: count((x) => x.status === 'gekoppeld') },
+        { key: 'other', label: 'Geen project', n: count((x) => ['geen_project', 'genegeerd'].includes(x.status)) }]} />
       <ErrorBox error={q.error} />
-      {!rows.length && <p className="muted">{filter === 'todo' ? 'Niets na te kijken.' : 'Niets.'}</p>}
+      {!rows.length && (filter === 'todo' ? <Empty /> : <p className="muted">Niets.</p>)}
       {rows.map((x) => {
         const m = x.mail_messages
         const amt = x.total_excl ?? x.total_incl
@@ -103,9 +84,9 @@ export function MailDocs({ project }: { project?: string }) {
         return (
           <div key={x.id} id={'md-' + x.id} className={'order-row' + (isOpen ? ' open' : '') + (focus === x.id ? ' focus' : '')}>
             <div className="order-head" onClick={() => setOpen(isOpen ? null : x.id)}>
-              <span className="jo-pill">{KIND[x.kind ?? ''] ?? x.kind ?? 'Document'}</span>
+              <span className="ovn-ico c-bestellen" title={KIND[x.kind ?? ''] ?? 'Document'}><Icon n={x.kind === 'aankoopfactuur' ? 'euro' : x.kind === 'levering' || x.kind === 'leveringsbon' ? 'truck' : x.kind === 'bestelling' ? 'cart' : 'doc'} /></span>
               <div className="order-main">
-                <strong>{x.supplier ?? m?.from_name ?? m?.from_email}</strong>{x.doc_number && <span className="muted"> · {x.doc_number}</span>}
+                <strong>{x.supplier ?? m?.from_name ?? m?.from_email}</strong><span className="muted"> · {KIND[x.kind ?? ''] ?? 'Document'}{x.doc_number ? ' ' + x.doc_number : ''}</span>
                 <div className="muted small">
                   {[x.reference && `ref. ${x.reference}`, x.client_hint && `klant ${x.client_hint}`, x.address_hint, x.delivery_date && `levering/afhaling ${d(x.delivery_date)}`].filter(Boolean).join(' · ') || m?.subject}
                 </div>

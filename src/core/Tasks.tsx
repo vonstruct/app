@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router'
+import { Icon } from './icons'
+import { Pills } from './kit'
 import { supabase } from './supabase'
 import { useDictation, dueFromText } from './useDictation'
 import { toast } from './toast'
@@ -21,7 +23,7 @@ const dueLabel = (d: string | null) => {
 }
 
 /** kind = 'buiten': enkel taken buiten de app (bellen, opmeten, ophalen); wat in de app moet, staat op Vandaag in de juiste categorie. */
-export function Tasks({ project, limit, title = 'Mijn taken', showAdd = true, kind }: { project?: string; limit?: number; title?: string; showAdd?: boolean; kind?: 'buiten' | 'app' }) {
+export function Tasks({ project, limit, title, showAdd = true, kind }: { project?: string; limit?: number; title?: string; showAdd?: boolean; kind?: 'buiten' | 'app' }) {
   const [tasks, setTasks] = useState<Task[] | null>(null)
   const [text, setText] = useState('')
   const dict = useDictation()
@@ -91,8 +93,8 @@ export function Tasks({ project, limit, title = 'Mijn taken', showAdd = true, ki
   return (
     <div className="panel tasks">
       <div className="tasks-head">
-        <h2>{title}</h2>
-        <button className="link small" onClick={() => setShowDone((x) => !x)}>{showDone ? 'open taken' : 'afgewerkt'}</button>
+        {title && <h2>{title}</h2>}
+        <Pills label="Welke taken" active={showDone ? 'af' : 'open'} onPick={(k) => setShowDone(k === 'af')} items={[{ key: 'open', label: 'Open' }, { key: 'af', label: 'Afgewerkt' }]} />
       </div>
       {showAdd && !showDone && (
         <form className="tasks-add" onSubmit={add}>
@@ -100,15 +102,15 @@ export function Tasks({ project, limit, title = 'Mijn taken', showAdd = true, ki
           {dict.supported && (
             <button type="button" className={'tasks-mic' + (dict.listening ? ' on' : '')} title="Taak inspreken (bv. &quot;offerte Sarah nakijken tegen vrijdag&quot;)"
               onClick={() => dict.start((t, final) => { if (!final) return setText(t); const r = dueFromText(t); setText(r.text.charAt(0).toUpperCase() + r.text.slice(1)); if (r.due) setDue(r.due) }, (m) => toast(m, 'err'))}>
-              {dict.listening ? '■' : '🎤'}
+              <Icon n="mic" />
             </button>
           )}
           <DateInput value={due} onChange={(e) => setDue(e.target.value)} title="Tegen wanneer" />
-          <button type="submit" disabled={!text.trim()}>+</button>
+          <button type="submit" className="primary" disabled={!text.trim()} aria-label="Toevoegen"><Icon n="plus" w={2.2} /></button>
         </form>
       )}
       {shown === null ? <p className="muted small">Laden…</p> : shown.length === 0 ? (
-        <p className="muted small">{showDone ? 'Nog niets afgewerkt.' : 'Geen open taken. Tik op 🎤 om er een in te spreken (of "Hey Siri, noteer taak").'}</p>
+        <p className="muted small">{showDone ? 'Nog niets afgewerkt.' : 'Geen open taken. '}</p>
       ) : (
         <ul className="tasks-list">
           {shown.map((t) => {
@@ -121,27 +123,27 @@ export function Tasks({ project, limit, title = 'Mijn taken', showAdd = true, ki
                   <span className="small">
                     {d && <span className={d.cls}>{d.text}</span>}
                     {!project && t.project_code && <> {d ? '· ' : ''}<Link to={`/projecten/${encodeURIComponent(t.project_code)}`}>{t.project_code}</Link></>}
-                    {t.project_code && phones[t.project_code] && !t.done_at && <> · <a href={`tel:${phones[t.project_code].phone.replace(/[^+\d]/g, '')}`} title={`Bel ${phones[t.project_code].name ?? 'de klant'}`}>📞 {phones[t.project_code].name?.split(' ')[0] ?? 'bellen'}</a></>}
+                    {t.project_code && phones[t.project_code] && !t.done_at && <> · <a href={`tel:${phones[t.project_code].phone.replace(/[^+\d]/g, '')}`} title={`Bel ${phones[t.project_code].name ?? 'de klant'}`}>bel {phones[t.project_code].name?.split(' ')[0] ?? 'bellen'}</a></>}
                     {t.link && !t.done_at && <> · <Link to={t.link}>openen →</Link></>}
-                    {t.source === 'siri' && <span className="muted"> · 🎙</span>}
-                    {!t.done_at && !!t.proposal_ids?.length && <> · <Link to="/overzicht?v=von" className="chip gold">✨ voorstel klaar</Link></>}
+                    {t.source === 'siri' && <span className="muted"> · Siri</span>}
+                    {!t.done_at && !!t.proposal_ids?.length && <> · <Link to="/overzicht?v=von" className="chip gold">voorstel klaar</Link></>}
                     {vonBusy === t.id && <span className="muted"> · VON is bezig…</span>}
                   </span>
                   {vonSaid[t.id] && <span className="small tasks-von">VON: {vonSaid[t.id]}</span>}
                 </span>
                 {!t.done_at && (
                   <span className="tasks-plan">
-                    <button className="link small" onClick={() => setMenu(menu === t.id ? null : t.id)} title="Inplannen als afspraak of opdracht, of laten doen door VON">📅</button>
+                    <button className="link small" onClick={() => setMenu(menu === t.id ? null : t.id)} title="Inplannen als afspraak of opdracht, of laten doen door VON"><Icon n="cal" /></button>
                     {menu === t.id && (
                       <span className="tasks-menu">
                         <button onClick={() => startPlan(t, 'afspraak')}>Afspraak maken</button>
                         <button onClick={() => startPlan(t, 'opdracht')}>Opdracht maken</button>
-                        <button onClick={() => askVon(t)}>✨ Laat VON dit doen</button>
+                        <button onClick={() => askVon(t)}>Laat VON dit doen</button>
                       </span>
                     )}
                   </span>
                 )}
-                <button className="link small tasks-del" onClick={() => remove(t)} title="Verwijderen">✕</button>
+                <button className="link small tasks-del" onClick={() => remove(t)} title="Verwijderen"><Icon n="trash" /></button>
               </li>
             )
           })}

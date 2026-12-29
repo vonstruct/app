@@ -72,10 +72,10 @@ export function NewRequest({ onClose, initialClient, onCreated }: { onClose: () 
 
   const open = projs.filter((p) => p.phase_active !== false)
   return (
-    <div className="survey-overlay" onClick={onClose}>
+    <div className="survey-overlay skin" onClick={onClose}>
       <form className="panel new-lead nr" onClick={(e) => e.stopPropagation()} onSubmit={save}>
         <h2>Aanvraag of project</h2>
-        <p className="muted small">Iemand vraagt iets (WhatsApp, telefoon, mail)? Dan blijft de stap op <b>Aanvraag</b>. Instappen in een project dat al loopt kan ook: kies dan een latere stap.</p>
+        <p className="muted small">Nieuw? Laat de stap op <b>Aanvraag</b>.</p>
 
         <div className="nr-block">
           <span className="nr-lbl">Klant</span>

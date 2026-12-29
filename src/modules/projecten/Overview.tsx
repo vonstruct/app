@@ -6,6 +6,8 @@ import { fmtEur } from '../../core/format'
 import type { ProjectRow } from '../../core/projects'
 import { actionFor, cleanTitle, dueText, InlineProposal, keyOf, type Flag } from '../controltower/ControlTower'
 import { DatesForm, dayLabel, type Gate, type Timeline } from './KeyDates'
+import { Icon } from '../../core/icons'
+import { CATS, catOf, type CatKey } from '../controltower/cards'
 import { useProjectPlanning } from './PlanningPanel'
 import { keyOf as agendaKey } from '../agenda/Agenda'
 import type { CheckItem, ProjectNumbers, ProjectPage } from './projectStatus'
@@ -58,15 +60,16 @@ const short = (s: string) => new Date(s.length === 10 ? s + 'T12:00' : s).toLoca
 
 type Line = { key: string; date: string | null; when?: ReactNode; text: ReactNode; sub?: ReactNode[]; mark: 'done' | 'red' | 'or' | 'grey' | 'open' | 'ms' | 'ms-red'; act?: ReactNode; extra?: ReactNode }
 /** "Te doen": melding of taak, met één reden en één knop (8/11/2026, Olivier: "slordig en niet duidelijk") */
-type Todo = { key: string; dot: 'red' | 'or' | 'grey'; text: ReactNode; why?: ReactNode; due?: { text: string; cls: string } | null; act?: ReactNode; extra?: ReactNode }
+type Todo = { key: string; cat: CatKey; dot: 'red' | 'or' | 'grey'; text: ReactNode; why?: ReactNode; due?: { text: string; cls: string } | null; act?: ReactNode; extra?: ReactNode }
 /** Stap van de huidige fase: afgevinkt, open of n.v.t., met een korte hint en hoogstens één knop */
 type Step = { key: string; state: 'done' | 'open' | 'na' | 'opt'; text: string; hint?: string | null; act?: ReactNode; side?: string | null }
 
 function TodoRow({ r }: { r: Todo }) {
   return (
     <li className="ovn-row">
-      <i className={'ovn-dot ' + r.dot} aria-hidden="true" />
-      <span className="ovn-t"><b>{r.text}</b>{(r.why || r.due) && <small>{r.due && <em className={'ovn-due ' + r.due.cls}>{r.due.text}</em>}{r.due && r.why ? ' · ' : ''}{r.why}</small>}</span>
+      <span className={'ovn-ico c-' + r.cat}><Icon n={CATS.find((c) => c.key === r.cat)!.icon} /></span>
+      <span className="ovn-t"><b>{r.text}</b>{r.why && <small>{r.why}</small>}</span>
+      {(r.due || r.dot === 'red') && <span className={'ozv-date' + (r.dot === 'red' ? ' late' : '')}>{r.due ? r.due.text.replace(/^te laat \(was (.*)\)$/, '$1').replace(/^tegen /, '') : 'nu'}</span>}
       <span className="ovn-act">{r.act}</span>
       {r.extra && <div className="ovn-extra">{r.extra}</div>}
     </li>
@@ -76,7 +79,7 @@ function TodoRow({ r }: { r: Todo }) {
 function StepRow({ s }: { s: Step }) {
   return (
     <li className={'ovn-step ' + s.state}>
-      <i className="ovn-box" aria-hidden="true">{s.state === 'done' ? '✓' : ''}</i>
+      <i className="ovn-box" aria-hidden="true">{s.state === 'done' && <Icon n="check" w={3} />}</i>
       <span className="ovn-t"><b>{s.text}</b>{s.hint && <small>{s.hint}</small>}</span>
       <span className="ovn-act">{s.side && <span className="ovn-side">{s.side}</span>}{s.act}</span>
     </li>
@@ -162,8 +165,8 @@ export function Overview({ project, page, t, gates, nums, saveDates, onTab, onSa
       const isVon = f.kind === 'von_voorstel' && !!f.ref
       const k = keyOf(f), a = actionFor(f)
       todo.push({
-        key: 'f' + k, dot: f.prio === 1 ? 'red' : f.prio === 2 ? 'or' : 'grey',
-        text: isVon ? <>VON stelt voor: {f.proposal_title ?? cleanTitle(f)}</> : cleanTitle(f),
+        key: 'f' + k, cat: catOf(f), dot: f.prio === 1 ? 'red' : f.prio === 2 ? 'or' : 'grey',
+        text: isVon ? f.proposal_title ?? cleanTitle(f) : cleanTitle(f),
         why: isVon ? null : f.detail, due: dueText(f.due_date),
         act: isVon
           ? <button className="ovn-btn" onClick={() => setOpenProp(openProp === k ? null : k)}>{openProp === k ? 'Sluiten' : 'Bekijken'}</button>
@@ -171,7 +174,7 @@ export function Overview({ project, page, t, gates, nums, saveDates, onTab, onSa
         extra: isVon && openProp === k ? <InlineProposal id={f.ref!} onDone={() => { setOpenProp(null); load() }} /> : undefined,
       })
     }
-    for (const tk of tasks) todo.push({ key: 't' + tk.id, dot: tk.due_date && tk.due_date <= today ? 'red' : 'grey', text: tk.text, why: 'taak', due: dueText(tk.due_date), act: <button className="ovn-btn" onClick={() => taskDone(tk.id)}>Klaar</button> })
+    for (const tk of tasks) todo.push({ key: 't' + tk.id, cat: 'taken', dot: tk.due_date && tk.due_date <= today ? 'red' : 'grey', text: tk.text, due: dueText(tk.due_date), act: <button className="ovn-btn" onClick={() => taskDone(tk.id)}>Klaar</button> })
 
     // ---- Komt eraan (met datum)
     const soon: Line[] = []
@@ -223,10 +226,8 @@ export function Overview({ project, page, t, gates, nums, saveDates, onTab, onSa
     <div className="ov-grid">
       <section className="panel ov-flow">
         <div className="ov-h">
-          <h2>Verloop</h2>
-          <span className="toolbar small">
-            <button className="link small" onClick={() => setDates(!dates)}>Kennismaking, deadline en plaatsing</button>
-          </span>
+          <h2>Te doen</h2>
+          <button onClick={() => setDates(!dates)}><Icon n="cal" />Datums</button>
         </div>
         {dates && t && <DatesForm t={t} save={saveDates} intro={project.intro_at ?? null} onClose={() => setDates(false)} />}
         {!items ? <p className="muted small">Laden…</p> : (
@@ -234,14 +235,13 @@ export function Overview({ project, page, t, gates, nums, saveDates, onTab, onSa
 
             {v.todo.length > 0 && (
               <div className="ovn">
-                <div className="ovn-h">Te doen</div>
                 <ol className="ovn-list">{v.todo.map((r) => <TodoRow key={r.key} r={r} />)}</ol>
               </div>
             )}
             {nowGate && <PhaseSteps project={project} page={page} gates={gates} stage={nowGate.stage} onTab={onTab} onSaved={onSaved} onDates={() => setDates(true)} />}
             <div className="ovn-add">
               {newTask === null
-                ? <button className="link small" onClick={() => setNewTask('')}>+ taak</button>
+                ? <button onClick={() => setNewTask('')}><Icon n="plus" />Taak</button>
                 : <span className="toolbar small"><input autoFocus value={newTask} placeholder="Wat moet er gebeuren?" onChange={(e) => setNewTask(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') addTask(); if (e.key === 'Escape') setNewTask(null) }} /><button onClick={addTask}>Bewaren</button><button className="link small" onClick={() => setNewTask(null)}>annuleren</button></span>}
             </div>
 
@@ -268,25 +268,28 @@ export function Overview({ project, page, t, gates, nums, saveDates, onTab, onSa
 function KeyFigures({ d, t, onTab, onDates }: { d: ProjectNumbers | null; t: Timeline | null; onTab: (tab: string) => void; onDates: () => void }) {
   const qs = d?.quote
   return (
-    <section className="panel ov-figs">
-      <div className="ov-h"><h2>Kerncijfers</h2></div>
+    <section className="ov-figs" aria-label="Kerncijfers">
       <div className="ov-tiles">
         <button className="ov-tile" onClick={() => onTab('offerte')}>
+          <span className="ovn-ico c-prijs"><Icon n="doc" /></span>
           <small>Offerte</small>
           <b>{qs?.total_incl != null ? fmtEur(qs.total_incl) : '—'}</b>
           <span>{qs ? [qs.number, qs.status, qs.margin_pct != null ? `marge ${Number(qs.margin_pct)} %` : null].filter(Boolean).join(' · ') : 'nog geen offerte'}</span>
         </button>
         <button className="ov-tile" onClick={() => onTab('kost')}>
+          <span className="ovn-ico c-prijs"><Icon n="tag" /></span>
           <small>Kostprijs</small>
           <b>{d && d.nCost ? fmtEur(d.cost) : '—'}</b>
           <span className={d?.noPrice ? 'bad-text' : ''}>{!d ? '' : !d.nCost ? 'nog niet berekend' : d.noPrice ? `${d.noPrice} ${d.noPrice === 1 ? 'artikel' : 'artikels'} zonder prijs` : 'alle prijzen ingevuld'}</span>
         </button>
         <button className="ov-tile" onClick={() => onTab('facturen')}>
+          <span className="ovn-ico c-betalen"><Icon n="euro" /></span>
           <small>Betaald</small>
           <b>{d && d.nInv ? fmtEur(d.paid) : '—'}</b>
           <span>{!d ? '' : d.nInv ? `van ${fmtEur(d.inv)} gefactureerd` : 'nog geen facturen'}</span>
         </button>
         <button className="ov-tile" onClick={onDates}>
+          <span className="ovn-ico c-klant"><Icon n="cal" /></span>
           <small>Plaatsing</small>
           <b>{t?.install_start ? dayLabel(t.install_start) : t?.target_install_week ? `week ${t.target_install_week.split('-W')[1]}` : '—'}</b>
           <span>{[t?.install_days ? `${t.install_days} ${t.install_days === 1 ? 'dag' : 'dagen'}` : null, t?.deadline ? `deadline ${dayLabel(t.deadline)}` : 'deadline niet ingevuld'].filter(Boolean).join(' · ')}</span>
@@ -375,10 +378,10 @@ export function PhaseSteps({ project, page, gates, stage, onTab, onSaved, onDate
     }
   }
 
-  if (!cur) return null
+  if (!cur || (!steps.length && looking)) return null
   return (
     <div className={'ovn' + (looking ? ' ovn-look' : '')}>
-      <div className="ovn-h">Stappen · {cur.label}<span>{looking ? (cur.passed ? (cur.done_at ? `klaar op ${short(cur.done_at)}` : 'klaar') : 'nog niet aan de beurt') : cur.gate_label ? `daarna: ${cur.gate_label.toLowerCase()}` : ''}</span></div>
+      <div className="ovn-h">{cur.label}<span>{looking ? (cur.passed ? (cur.done_at ? `klaar op ${short(cur.done_at)}` : 'klaar') : 'nog niet aan de beurt') : ''}</span></div>
       {steps.length > 0 ? <ol className="ovn-list">{steps.map((x) => <StepRow key={x.key} s={x} />)}</ol> : <p className="muted small">Geen stappen in deze fase.</p>}
     </div>
   )

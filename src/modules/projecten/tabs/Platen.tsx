@@ -1,3 +1,4 @@
+import { Help } from '../../../core/kit'
 import { useState } from 'react'
 import { supabase } from '../../../core/supabase'
 import { useQuery } from '../../../core/useQuery'
@@ -63,6 +64,7 @@ export function Platen({ dvId }: { dvId: string }) {
       <h2>Platen</h2>
       <div className="toolbar">
         <span className="muted">Plaatoptimalisatie: {opt.data?.optimizer_status ?? '…'}</span>
+        <Help>Alles is in de regel aan te passen: formaat of leverancier kiezen zet de keuze vast (Regel M, ook voor volgende versies; A aanklikken = vastzetten, M aanklikken = terug automatisch). Prijs aanklikken = eigen prijs per plaat. Uitvoering: Vonstruct (plaatkost, jij bestelt), de partner (plaatkost + productiekost, de partner bestelt) of een firma (enkel haar offerteprijs, in te vullen bij Totaal). ⓘ = waarom deze keuze. Platen en benutting volgen uit het zaagplan; de naam komt uit PaletteCAD.</Help>
         {opt.data?.cutplan_path && (
           <button onClick={togglePlan} disabled={plan.busy}>{plan.busy ? 'Laden…' : plan.html ? 'Zaagplan verbergen' : 'Zaagplan tonen'}</button>
         )}
@@ -72,7 +74,6 @@ export function Platen({ dvId }: { dvId: string }) {
       {plan.html && <iframe id="zaagplan" className="cutplan" title="Zaagplan" srcDoc={plan.html} />}
       {opt.data && <PlatesTable sheets={sheets.data ?? []} dvId={dvId} projectCode={opt.data.project_code} outsourcing={outs.data ?? []} stock={stock.data ?? []} firms={firms.data ?? []} onChanged={() => { sheets.reload(); outs.reload(); stock.reload() }} />}
       <CostLines dvId={dvId} cats={['Platen']} title="Manueel toegevoegd" onlyExtra />
-      <p className="small muted">Alles is in de regel aan te passen: formaat of leverancier kiezen zet de keuze vast (Regel M, ook voor volgende versies; A aanklikken = vastzetten, M aanklikken = terug automatisch). Prijs aanklikken = eigen prijs per plaat. Uitvoering: Vonstruct (plaatkost, jij bestelt), de partner (plaatkost + productiekost, de partner bestelt) of een firma (enkel haar offerteprijs, in te vullen bij Totaal). ⓘ = waarom deze keuze. Platen en benutting volgen uit het zaagplan; de naam komt uit PaletteCAD.</p>
       <h2>Onderdelen per materiaal</h2>
       <DataTable
         rows={sum.data ?? []}

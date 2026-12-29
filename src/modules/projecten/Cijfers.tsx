@@ -39,7 +39,7 @@ export function Cijfers() {
   const top = r ? Math.max(1, ...r.months.map((m) => Math.max(m.invoiced_incl, m.signed_excl))) : 1
 
   return (
-    <Section title="Projecten" tabs={PROJECTEN}>
+    <Section title="Cijfers" tabs={PROJECTEN}>
       <div className="cf">
         <div className="cf-year" role="group" aria-label="Jaar">
           <button className="btn-plain" onClick={() => setYear(year - 1)} aria-label="Vorig jaar">‹</button>

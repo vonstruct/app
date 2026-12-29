@@ -3,7 +3,9 @@ import { useSearchParams } from 'react-router'
 import { supabase } from '../../core/supabase'
 import { useQuery } from '../../core/useQuery'
 import { EditableTable } from '../../core/EditableTable'
-import { ErrorBox, Loading, Tabs } from '../../core/ui'
+import { ErrorBox, Loading } from '../../core/ui'
+import { Help, PageHead } from '../../core/kit'
+import { BEHEER } from '../../core/Section'
 import { toast } from '../../core/toast'
 import { RuleSentence, type Rule } from './RuleSentence'
 import { ruleTables } from './tables'
@@ -35,9 +37,9 @@ export function RulesPage() {
   const tabs = [...(todo.length ? [{ id: REVIEW, label: `${REVIEW} (${todo.length})` }] : []), ...SECTIONS.map((s) => ({ id: s, label: s }))]
   return (
     <section>
-      <h1>Regels</h1>
-      <p className="muted">Pas een waarde aan en klik ernaast: ze wordt meteen bewaard en geldt voor alle projecten.</p>
-      <Tabs tabs={tabs} active={section} onChange={setSection} />
+      <PageHead title={section} back={BEHEER} help="Pas een waarde aan en klik ernaast: ze wordt meteen bewaard en geldt voor alle projecten.">
+        <select value={section} onChange={(e) => setSection(e.target.value)} aria-label="Andere rekenregels">{tabs.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}</select>
+      </PageHead>
       <ErrorBox error={q.error} />
       {section === REVIEW && (
         <p className="notice">
@@ -60,8 +62,7 @@ export function RulesPage() {
       {section === 'Plaatoptimalisatie' && <PlateFamilies />}
       {tables.map((t) => (
         <div key={t.table}>
-          <h2>{t.title}</h2>
-          <p className="muted">{t.explanation}</p>
+          <h2>{t.title} <Help>{t.explanation}</Help></h2>
           <EditableTable table={t.table} columns={t.columns} orderBy={t.orderBy} newRow={t.newRow} keyField={t.keyField} canAdd={t.canAdd} canDelete={t.canDelete} empty={t.table === 'stock_articles' ? 'Nog niets op voorraad gezet.' : undefined} />
         </div>
       ))}

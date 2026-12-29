@@ -1,3 +1,5 @@
+import { PageHead, Tiles, type TileItem } from '../../core/kit'
+import { BEHEER } from '../../core/Section'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { supabase } from '../../core/supabase'
@@ -425,26 +427,20 @@ export function AgentActivity() {
 
 
 // VON-instellingen (niet in het menu, sinds 4 nov 2026): beslissen gebeurt in Vandaag; hier controle, logboek en ongedaan maken.
-const TABS: [string, string][] = [['wacht', 'Wacht op jou'], ['gedaan', 'Wat VON deed'], ['oog', 'In het oog'], ['team', 'Team'], ['gesprek', 'Gesprek']]
+const TABS: TileItem[] = [
+  { key: 'wacht', label: 'Wacht op jou', icon: 'clip', tone: 'bestellen' }, { key: 'gedaan', label: 'Gedaan', icon: 'check', tone: 'ophalen' }, { key: 'oog', label: 'In het oog', icon: 'eye', tone: 'mails' },
+  { key: 'team', label: 'Team', icon: 'team', tone: 'klant' }, { key: 'gesprek', label: 'Gesprek', icon: 'chat', tone: 'taken' },
+]
 
 export function VonPage() {
   const [params, setParams] = useSearchParams()
-  const tab = TABS.some(([id]) => id === params.get('tab')) ? params.get('tab')! : 'wacht'
+  const tab = TABS.some((t) => t.key === params.get('tab')) ? params.get('tab')! : 'wacht'
   const [n, setN] = useState<number | null>(null)
   useEffect(() => { supabase.from('von_proposals').select('id', { count: 'exact', head: true }).eq('status', 'voorstel').then(({ count }) => setN(count ?? 0)) }, [tab])
   return (
     <section className="vonp">
-      <header className="vonp-head">
-        <span className="vonp-mark">V</span>
-        <div>
-          <div className="vd-date">{new Date().toLocaleDateString('nl-BE', { weekday: 'long', day: 'numeric', month: 'long' })}</div>
-          <h1>VON: team en logboek</h1>
-          <p className="muted">Alles wat op jou wacht, staat ook in <Link to="/overzicht?v=von">Overzicht</Link>. Hier zie je wat VON en de agents deden (en maak je iets ongedaan), wat ze opvolgen, en stel je het team in.</p>
-        </div>
-      </header>
-      <nav className="pd-tabs">
-        {TABS.map(([id, label]) => <button key={id} className={tab === id ? 'on' : ''} onClick={() => setParams(id === 'wacht' ? {} : { tab: id })}>{label}{id === 'wacht' && n ? <span className="nav-badge">{n}</span> : null}</button>)}
-      </nav>
+      <PageHead title="VON" back={BEHEER} help="Alles wat op jou wacht, staat ook op het Overzicht. Hier zie je wat VON en de agents deden (en maak je iets ongedaan), wat ze opvolgen, en stel je het team in." />
+      <Tiles small label="VON" active={tab} onPick={(id) => setParams(id === 'wacht' ? {} : { tab: id })} items={TABS.map((t) => ({ ...t, n: t.key === 'wacht' ? n : undefined }))} />
       {tab === 'wacht' && <><AutonomyOffers /><ProposalList /></>}
       {tab === 'gesprek' && <Von embedded />}
       {tab === 'gedaan' && <><AgentActivity /><Done /></>}
@@ -477,7 +473,7 @@ function Team() {
   const total30 = list.reduce((a, x) => a + Number(x.cost_30d ?? 0), 0)
   return (
     <div className="team">
-      <p className="muted">VON is je aanspreekpunt; de specialisten doen elk één vak. Kosten laatste 30 dagen samen: <b>{usd(total30)}</b>.</p>
+      <p>Kosten laatste 30 dagen: <b>{usd(total30)}</b></p>
       <div className="team-grid">
         {list.filter((a) => a.id !== 'mail').map((a) => (
           <section key={a.id} className={'panel vd-panel team-card' + (a.enabled ? '' : ' off')}>

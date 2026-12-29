@@ -1,4 +1,5 @@
 import { createElement, type ComponentType } from 'react'
+import type { IconName } from '../../../core/icons'
 import { Kasten } from './Kasten'
 import { Platen } from './Platen'
 import { Kanten } from './Kanten'
@@ -7,7 +8,7 @@ import { DuPont } from './DuPont'
 import { Controle } from './Controle'
 import { CostLines, Projectkosten } from './Kosten'
 
-export type VersionTab = { id: string; label: string; component: ComponentType<{ dvId: string }> }
+export type VersionTab = { id: string; label: string; icon: IconName; component: ComponentType<{ dvId: string }> }
 
 const h2 = (text: string) => createElement('h2', { className: 'vt-h' }, text)
 const costTab = (cat: string) => function CostTab({ dvId }: { dvId: string }) { return createElement(CostLines, { dvId, cats: [cat] }) }
@@ -27,19 +28,19 @@ function LadesTab({ dvId }: { dvId: string }) {
  * aantallen, versies en verschillen: projectpagina › Ontwerp › Ontwerpen. Oude namen in links: VERSION_TAB_ALIAS.
  */
 export const versionTabs: VersionTab[] = [
-  { id: 'kasten', label: 'Kasten Overzicht', component: Kasten },
-  { id: 'platen', label: 'Platen', component: Platen },
-  { id: 'kanten', label: 'Kanten', component: KantenTab },
-  { id: 'lades', label: 'Lades', component: LadesTab },
-  { id: 'werkbladen', label: 'Werkbladen', component: costTab('Werkbladen') },
-  { id: 'sanitair', label: 'Sanitair', component: costTab('Sanitair') },
-  { id: 'elektriciteit', label: 'Elektriciteit', component: costTab('Elektriciteit') },
-  { id: 'toestellen', label: 'Toestellen', component: costTab('Toestellen') },
-  { id: 'grepen', label: 'Grepen', component: costTab('Grepen') },
-  { id: 'beslag', label: 'Verbinders & Beslagen', component: costTab('Verbinders & Beslagen') },
-  { id: 'varia', label: 'Varia', component: costTab('Varia') },
-  { id: 'productiekosten', label: 'Productiekosten', component: costTab('Productiekosten') },
-  { id: 'projectkosten', label: 'Projectkosten', component: Projectkosten },
-  { id: 'controle', label: 'Controle', component: Controle },
+  { id: 'kasten', icon: 'kast', label: 'Kasten', component: Kasten },
+  { id: 'platen', icon: 'layers', label: 'Platen', component: Platen },
+  { id: 'kanten', icon: 'edge', label: 'Kanten', component: KantenTab },
+  { id: 'lades', icon: 'drawer', label: 'Lades', component: LadesTab },
+  { id: 'werkbladen', icon: 'top', label: 'Werkbladen', component: costTab('Werkbladen') },
+  { id: 'sanitair', icon: 'drop', label: 'Sanitair', component: costTab('Sanitair') },
+  { id: 'elektriciteit', icon: 'bolt', label: 'Elektriciteit', component: costTab('Elektriciteit') },
+  { id: 'toestellen', icon: 'oven', label: 'Toestellen', component: costTab('Toestellen') },
+  { id: 'grepen', icon: 'grip', label: 'Grepen', component: costTab('Grepen') },
+  { id: 'beslag', icon: 'screw', label: 'Beslag', component: costTab('Verbinders & Beslagen') },
+  { id: 'varia', icon: 'dots', label: 'Varia', component: costTab('Varia') },
+  { id: 'productiekosten', icon: 'saw', label: 'Productie', component: costTab('Productiekosten') },
+  { id: 'projectkosten', icon: 'euro', label: 'Totaal', component: Projectkosten },
+  { id: 'controle', icon: 'clip', label: 'Controle', component: Controle },
 ]
 export const VERSION_TAB_ALIAS: Record<string, string> = { overzicht: 'kasten', kosten: 'projectkosten', dupont: 'lades' }

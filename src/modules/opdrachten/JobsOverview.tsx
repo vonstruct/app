@@ -1,3 +1,5 @@
+import { Icon } from '../../core/icons'
+import { Empty, Pills } from '../../core/kit'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { supabase } from '../../core/supabase'
@@ -31,12 +33,12 @@ function Status({ r }: { r: Row }) {
   if (r.status === 'geannuleerd') return <span className="jo-pill muted">Geschrapt</span>
   if (r.status === 'klaar') return <span className="jo-pill ok">✓ Klaar</span>
   if (r.status === 'bezig') return <span className="jo-pill ok">Bezig</span>
-  if (r.status === 'voorstel') return <span className="jo-pill warn">⇄ Ander moment voorgesteld</span>
+  if (r.status === 'voorstel') return <span className="jo-pill warn">Ander moment voorgesteld</span>
   const loop = r.notify_client && r.show_client && r.project_code
   return (
     <span className="jo-checks">
-      {!r.for_me && <span className={r.confirmed_at ? 'ok' : 'wait'} title={r.confirmed_at ? 'Bevestigd door ' + name(r) : 'Nog niet bevestigd door ' + name(r)}>👷 {r.confirmed_at ? '✓' : '?'}</span>}
-      {loop && <span className={r.client_confirmed_at ? 'ok' : 'wait'} title={r.client_confirmed_at ? 'Bevestigd door de klant' : 'Klant moet nog bevestigen'}>🏠 {r.client_confirmed_at ? '✓' : '?'}</span>}
+      {!r.for_me && <span className={r.confirmed_at ? 'ok' : 'wait'} title={r.confirmed_at ? 'Bevestigd door ' + name(r) : 'Nog niet bevestigd door ' + name(r)}><Icon n="hammer" /><Icon n={r.confirmed_at ? 'check' : 'help'} w={2.4} /></span>}
+      {loop && <span className={r.client_confirmed_at ? 'ok' : 'wait'} title={r.client_confirmed_at ? 'Bevestigd door de klant' : 'Klant moet nog bevestigen'}><Icon n="person" /><Icon n={r.client_confirmed_at ? 'check' : 'help'} w={2.4} /></span>}
       {r.for_me && <span className="muted">eigen werk</span>}
     </span>
   )
@@ -86,18 +88,13 @@ export function JobsOverview() {
   return (
     <div className="jo">
       <div className="jo-bar">
-        <div className="seg">
-          <button className={filter === 'regelen' ? 'on' : ''} onClick={() => setFilter('regelen')}>Te regelen{counts.regelen ? <span className="badge">{counts.regelen}</span> : null}</button>
-          <button className={filter === 'gepland' ? 'on' : ''} onClick={() => setFilter('gepland')}>Gepland <span className="muted small">{counts.gepland}</span></button>
-          <button className={filter === 'afgewerkt' ? 'on' : ''} onClick={() => setFilter('afgewerkt')}>Afgewerkt</button>
-        </div>
-        <input className="jo-search" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Zoek op persoon, project, adres…" />
+        <Pills label="Welke opdrachten" active={filter} onPick={setFilter} items={[{ key: 'regelen', label: 'Te regelen', n: counts.regelen }, { key: 'gepland', label: 'Gepland', n: counts.gepland }, { key: 'afgewerkt', label: 'Afgewerkt' }]} />
+        <input className="jo-search" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Zoeken" aria-label="Zoek op persoon, project of adres" />
       </div>
       {filter === 'afgewerkt' && <label className="small muted jo-cancel"><input type="checkbox" checked={showCancelled} onChange={(e) => setShowCancelled(e.target.checked)} /> ook geschrapte tonen</label>}
-      {filter === 'regelen' && counts.regelen > 0 && <p className="muted small">Opdrachten die nog niet bevestigd zijn of waarvoor een ander moment voorgesteld is.</p>}
 
       {rows === null ? <p className="muted">Laden…</p> : list.length === 0 ? (
-        <div className="jo-empty">{filter === 'regelen' ? '✓ Alles is geregeld: geen opdrachten die op bevestiging wachten.' : q ? 'Niets gevonden.' : 'Geen opdrachten in deze selectie.'}</div>
+        filter === 'regelen' ? <Empty>Alles geregeld</Empty> : <p className="muted">{q ? 'Niets gevonden.' : 'Geen opdrachten.'}</p>
       ) : groups.map((g) => (
         <section key={g.label} className={'panel vd-panel jo-day' + (g.label === 'Vandaag' ? ' today' : '')}>
           <div className="vd-h"><h2>{g.label}</h2><span className="vd-more">{g.rows.length}</span></div>
@@ -110,7 +107,7 @@ export function JobsOverview() {
                   <b>{name(r)}</b>
                   {r.project_code && <> · <Link to={`/projecten/${encodeURIComponent(r.project_code)}`} onClick={(e) => e.stopPropagation()}>{r.project_code}</Link></>}
                   {r.job_type && <> · {r.job_type}</>}
-                  {r.sub_note && <span title={r.sub_note}> · 💬</span>}
+                  {r.sub_note && <span title={r.sub_note}> · opmerking</span>}
                 </span>
               </span>
               <span className="jo-status"><Status r={r} /></span>

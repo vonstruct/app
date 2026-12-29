@@ -80,7 +80,7 @@ export function NewRelation({ table, onDone, onCancel }: { table: RelTable; onDo
       </div>
       <label className="new-rel-notes">Notitie<textarea rows={2} value={f.notes ?? ''} onChange={set('notes')} /></label>
       {!emailOk && <p className="small bad-txt">Dat e-mailadres klopt niet.</p>}
-      <p className="muted small">{isClient ? 'Een project voor deze klant maak je bij Projecten → + Nieuw project.' : 'Met een e-mailadres kan je hen later uitnodigen voor het portaal (opdrachten bevestigen, foto’s).'}</p>
+      <p className="muted small">{isClient ? 'Een project voor deze klant maak je met de gouden +.' : 'Met een e-mailadres kan je hen later uitnodigen voor het portaal (opdrachten bevestigen, foto’s).'}</p>
       <div className="row-actions">
         <button className="primary" disabled={busy || !nameOk || !tradeOk || !emailOk} onClick={save}>{busy ? 'Bewaren…' : 'Toevoegen'}</button>
         <button onClick={onCancel}>Annuleren</button>

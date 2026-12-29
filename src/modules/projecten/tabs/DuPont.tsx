@@ -1,3 +1,4 @@
+import { Help } from '../../../core/kit'
 import { supabase } from '../../../core/supabase'
 import { useQuery } from '../../../core/useQuery'
 import { DataTable } from '../../../core/DataTable'
@@ -11,7 +12,7 @@ export function DuPont({ dvId }: { dvId: string }) {
   return (
     <>
       <ErrorBox error={q.error} />
-      <p className="muted">Lade-onderdelen die apart bij Du Pont besteld worden (Movento-tabletlades). Regels: menu Regels.</p>
+      <Help>Lade-onderdelen die apart bij Du Pont besteld worden (Movento-tabletlades). Regels: menu Regels.</Help>
       <DataTable
         rows={q.data ?? []}
         filter={false}

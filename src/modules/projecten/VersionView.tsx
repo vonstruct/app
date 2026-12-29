@@ -2,8 +2,9 @@ import { useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router'
 import { supabase } from '../../core/supabase'
 import { useQuery } from '../../core/useQuery'
-import { ErrorBox, Loading, Stat, Tabs } from '../../core/ui'
-import { fmtDate, fmtInt } from '../../core/format'
+import { ErrorBox, Loading } from '../../core/ui'
+import { PageHead, Tiles } from '../../core/kit'
+import { fmtDate } from '../../core/format'
 import { versionTabs, VERSION_TAB_ALIAS } from './tabs'
 import { RecalcButton } from './RecalcButton'
 
@@ -57,20 +58,12 @@ export function VersionView() {
         <Loading />
       ) : (
         <>
-          <h1>
-            {code} {p.customer ? `· ${p.customer}` : ''} <span className="muted">v{dv.version}</span>
-          </h1>
-          <p className="muted">
-            {[dv.scene_title, p.street, p.city, p.drawn_by && `getekend door ${p.drawn_by}`, `ontvangen ${fmtDate(dv.received_at)}`].filter(Boolean).join(' · ')}
-          </p>
-          <RecalcButton dvId={dv.id} onDone={() => setRev((r) => r + 1)} />
-          <p className="small"><Link to={`/projecten/${encodeURIComponent(code)}?tab=versies`}>Alle versies, aantallen en verschillen</Link></p>
-          <div className="stats">
-            <Stat label="getelde objecten" value={fmtInt(dv.n_parts)} />
-            <Stat label="fouten" value={dv.n_errors ? <span className="bad-text">{dv.n_errors}</span> : 0} />
-            <Stat label="aandachtspunten" value={dv.n_warnings} />
-          </div>
-          <Tabs tabs={versionTabs.map((t) => ({ id: t.id, label: t.id === 'controle' && (dv.n_errors || dv.n_warnings) ? `${t.label} (${(dv.n_errors ?? 0) + (dv.n_warnings ?? 0)})` : t.label }))} active={tab} onChange={setTab} className="tabs-many" />
+          <PageHead back={{ to: `/projecten/${encodeURIComponent(code)}?tab=versies`, label: 'het project' }} title={<>{p.customer ?? code} <span className="muted">v{dv.version}</span></>}
+            sub={[dv.scene_title, `ontvangen ${fmtDate(dv.received_at)}`].filter(Boolean).join(', ')}>
+            <RecalcButton dvId={dv.id} onDone={() => setRev((r) => r + 1)} />
+          </PageHead>
+          <Tiles label="Rubrieken" active={tab} onPick={setTab} items={versionTabs.map((t) => ({ key: t.id, label: t.label, icon: t.icon, tone: t.id === 'controle' ? 'betalen' : ['projectkosten', 'productiekosten'].includes(t.id) ? 'prijs' : 'klant',
+            n: t.id === 'controle' ? (dv.n_errors ?? 0) + (dv.n_warnings ?? 0) || undefined : undefined, late: !!dv.n_errors }))} />
           <Active key={rev} dvId={dv.id} />
         </>
       )}

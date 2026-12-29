@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router'
 import { supabase } from '../../core/supabase'
 import { VonSiri } from '../../core/VonSiri'
 
@@ -29,8 +28,7 @@ export function Settings() {
     <div className="settings-grid">
       <div className="panel">
         <h2>VON</h2>
-        {agent && <p className="small">{agent.enabled ? '🟢 aan' : '⚪ uit'} · model {modelName(agent.model)} · max. {agent.max_runs_per_day} vragen per dag{cost != null ? ` · deze maand ± ${usd(cost)}` : ''}</p>}
-        <p className="small muted">De dagelijkse briefing staat uit (kosten); een briefing op vraag kan via Siri. Voorstellen van VON wachten op je goedkeuring in <Link to="/overzicht">Overzicht</Link>.</p>
+        {agent && <p className="small">{agent.enabled ? 'aan' : 'uit'} · model {modelName(agent.model)} · max. {agent.max_runs_per_day} vragen per dag{cost != null ? ` · deze maand ± ${usd(cost)}` : ''}</p>}
         <VonSiri />
       </div>
       <div className="panel">
@@ -38,14 +36,6 @@ export function Settings() {
         <p className="small"><b>Back-up naar OneDrive</b>: {backup ? (backup.ok ? `✓ gelukt op ${new Date(backup.finished_at ?? backup.started_at).toLocaleString('nl-BE', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}` : backup.ok === false ? `⚠ mislukt: ${backup.message ?? ''}` : 'bezig…') : 'nog geen'}</p>
         <p className="small"><b>Sleutels en vervaldata</b></p>
         <ul className="mini">{secrets.map((s) => <li key={s.name}><span>{s.name}</span><span className="muted right">{d(s.expires_on)}</span></li>)}</ul>
-      </div>
-      <div className="panel">
-        <h2>Meer</h2>
-        <ul className="settings-links">
-          <li><Link to="/regels">Rekenregels</Link><span className="muted small"> tarieven, platen, kanten, lades, productiekosten, berichten</span></li>
-          <li><Link to="/mails">Verstuurd door de app</Link><span className="muted small"> wat de app verstuurde en of het aankwam (alle mails: menu onder je initialen)</span></li>
-          <li><Link to="/portaal">Portaal (voorbeeld)</Link><span className="muted small"> zo zien klanten, onderaannemers en partners het</span></li>
-        </ul>
       </div>
     </div>
   )

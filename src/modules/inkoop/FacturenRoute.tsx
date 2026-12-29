@@ -1,12 +1,10 @@
 import { useSearchParams } from 'react-router'
-import { INKOOP, PROJECTEN, Section } from '../../core/Section'
+import { PROJECTEN, Section } from '../../core/Section'
 import { Invoices } from '../facturen/Invoices'
-import { PurchaseInvoices } from '../facturen/PurchaseInvoices'
+import { InkoopPage } from './InkoopPage'
 
-/** /facturen?tab=aankoop = aankoopfacturen (Inkoop); /facturen = verkoopfacturen van alle projecten (Projecten). */
+/** /facturen?tab=aankoop = aankoopfacturen (Bestellen); /facturen = verkoopfacturen van alle projecten (Projecten). */
 export function FacturenRoute() {
   const [params] = useSearchParams()
-  return params.get('tab') === 'aankoop'
-    ? <Section title="Bestellingen" tabs={INKOOP}><PurchaseInvoices /></Section>
-    : <Section title="Projecten" tabs={PROJECTEN}><Invoices /></Section>
+  return params.get('tab') === 'aankoop' ? <InkoopPage view="facturen" /> : <Section title="Facturen" tabs={PROJECTEN}><Invoices /></Section>
 }

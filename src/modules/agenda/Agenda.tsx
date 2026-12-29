@@ -1,3 +1,4 @@
+import { Icon } from '../../core/icons'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { invokeAgenda, supabase } from '../../core/supabase'
@@ -222,15 +223,14 @@ export function Agenda() {
 
   return (
     <div className="agenda">
-      <div className="page-head">
-        <h1>Agenda</h1>
+      <div className="ag-bar">
         <div className="toolbar">
           <div className="seg">
             {(['dag', 'week', 'maand'] as View[]).map((v) => <button key={v} className={view === v ? 'on' : ''} onClick={() => setV(v)}>{v[0].toUpperCase() + v.slice(1)}</button>)}
           </div>
-          <button onClick={() => step(-1)} aria-label="Vorige">←</button>
+          <button onClick={() => step(-1)} aria-label="Vorige"><Icon n="back" w={2.2} /></button>
           <button onClick={() => setAnchor(new Date())}>Vandaag</button>
-          <button onClick={() => step(1)} aria-label="Volgende">→</button>
+          <button onClick={() => step(1)} aria-label="Volgende"><Icon n="go" w={2.2} /></button>
           <strong className="agenda-range">{label}</strong>
         </div>
       </div>
@@ -291,7 +291,6 @@ export function Agenda() {
         </div>
         <Upcoming items={upcoming ? [...upcoming.filter((e) => !(e.outlook_id && mirror.has(e.outlook_id))), ...jobsNext].sort((a, b) => a.start.localeCompare(b.start)).filter((e) => !hidden.includes(classify(e))) : null} cls={cls} onPick={setSel} />
       </div>
-      <p className="muted small">Outlook-agenda van info@vonstruct.com, Bookings-afspraken en de planning uit je projecten. De kleur volgt de soort: automatisch (genodigden, namen, projectcode of Outlook-categorie) of zelf gekozen bij de afspraak.</p>
       {sel?.source === 'job' && <JobEditor draft={sel.job!} onClose={() => setSel(null)} onSaved={loadJobs} />}
       {jobDraft && <JobEditor draft={jobDraft} onClose={() => setJobDraft(null)} onSaved={loadJobs} />}
       {sel && sel.source !== 'job' && <Detail onJob={(d) => { setSel(null); setJobDraft(d) }} ev={sel} cat={classify(sel)} note={notes[keyOf(sel)]} project={projectOf(sel)} projects={projects} onClose={() => setSel(null)} onChanged={(reload) => { setSel(null); loadNotes(); if (reload) load() }} />}
@@ -333,8 +332,8 @@ function DayView({ day, items, loading, cls, notes, onPick }: { day: Date; items
               style={{ top: top(s), height: Math.max(26, ((en - s) / 3600000) * PX - 3), left: `calc(56px + (100% - 60px) * ${lane / width})`, width: `calc((100% - 60px) / ${width} - 4px)` }}>
               <span className="agenda-time">{hm(e.start)}–{hm(e.end)}</span>
               <span className="agenda-title">{e.title}</span>
-              {e.location && <span className="agenda-loc">📍 {e.location}</span>}
-              {e.customer?.phone && <span className="agenda-loc">📞 {e.customer.phone}</span>}
+              {e.location && <span className="agenda-loc">{e.location}</span>}
+              {e.customer?.phone && <span className="agenda-loc">{e.customer.phone}</span>}
               {n?.note && <span className="agenda-loc">✎ {n.note}</span>}
             </button>
           )
@@ -358,7 +357,7 @@ function Upcoming({ items, cls, onPick }: { items: Ev[] | null; cls: (e: Ev) => 
   const list = (items ?? []).filter((e) => !e.all_day || e.source === 'job').slice(0, 12)
   return (
     <aside className="panel vd-panel agenda-next">
-      <div className="vd-h"><h2>Volgende afspraken</h2></div>
+      <div className="vd-h"><h2>Volgende</h2></div>
       {items === null ? <p className="muted small">Laden…</p> : list.length === 0 ? <p className="muted small">Geen afspraken in de komende 45 dagen.</p> : (
         <ol>
           {list.map((e) => {
@@ -371,10 +370,10 @@ function Upcoming({ items, cls, onPick }: { items: Ev[] | null; cls: (e: Ev) => 
                   <span className="agenda-next-when">{nowOn ? 'Nu bezig' : rel(e.start)} · {e.job?.slot ? SLOTS[e.job.slot].label : `${hm(e.start)}–${hm(e.end)}`}</span>
                   <strong>{who ? `${who}` : what}</strong>
                   {who && <span>{what}</span>}
-                  {e.location ? <span className="muted">📍 {e.location}</span> : e.online_url ? <span className="muted">💻 Online</span> : null}
+                  {e.location ? <span className="muted">{e.location}</span> : e.online_url ? <span className="muted">Online</span> : null}
                 </button>
                 <span className="agenda-next-links">
-                  {e.customer?.phone && <a href={`tel:${e.customer.phone}`}>📞 {e.customer.phone}</a>}
+                  {e.customer?.phone && <a href={`tel:${e.customer.phone}`}>{e.customer.phone}</a>}
                   {e.location && <RouteLinks address={e.location} />}
                   {e.online_url && <a href={e.online_url} target="_blank" rel="noreferrer">Deelnemen</a>}
                   {e.project_code && <Link to={`/projecten/${e.project_code}`}>Project {e.project_code}</Link>}
@@ -562,7 +561,7 @@ function Detail({ ev, cat, note, project, projects, onClose, onChanged, onJob }:
 
         {mode !== 'edit' && (
           <>
-            {ev.location && <p className="muted">📍 {ev.location} · <RouteLinks address={ev.location} /></p>}
+            {ev.location && <p className="muted">{ev.location} · <RouteLinks address={ev.location} /></p>}
             {ev.customer?.name && (
               <p className="muted">
                 {ev.customer.name}

@@ -30,13 +30,7 @@ export function Mails() {
   if (focus) return <Navigate to={`/inbox?focus=${focus}`} replace />
   return (
     <section>
-      <div className="page-head">
-        <div>
-          <h1>Mails</h1>
-          <p className="muted">Alles wat de app verstuurt (uitnodigingen, offertes, opdrachten, bevestigingen …). Via Outlook: staat ook in Verzonden items van info@; komt een mail niet aan, dan krijg je een foutmelding in de inbox. Via Resend (reserve en inloglinks): met de status of ze aangekomen is.</p>
-        </div>
-        <label className="check"><input type="checkbox" checked={onlyProblems} onChange={(e) => setOnlyProblems(e.target.checked)} /> Enkel problemen</label>
-      </div>
+      <label className="check"><input type="checkbox" checked={onlyProblems} onChange={(e) => setOnlyProblems(e.target.checked)} /> Enkel problemen</label>
       <ErrorBox error={q.error} />
       {q.loading ? <Loading /> : (q.data ?? []).length === 0 ? (
         <p className="muted">{onlyProblems ? 'Geen problemen. Alle mails zijn aangekomen.' : 'Nog geen gegevens. Zodra de Resend-webhook actief is, verschijnt hier elke mail.'}</p>

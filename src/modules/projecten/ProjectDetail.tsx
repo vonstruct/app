@@ -26,6 +26,10 @@ import { fmtDate, fmtEur, fmtInt } from '../../core/format'
 import { Compare } from './Compare'
 import { VersionStats } from './tabs/Overzicht'
 import { PhaseSelect, usePhases } from '../../core/projects'
+import { Icon, type IconName } from '../../core/icons'
+import { Help, IconBtn, PageHead, Tiles, type Tone } from '../../core/kit'
+import { ProjectThumb, useProjectImages } from '../../core/ProjectThumb'
+import { PHASE_ICON } from './ProjectList'
 import { ClientPanel } from './ClientPanel'
 import { SurveyPanel } from './SurveyPanel'
 import { MailList } from '../../core/MailList'
@@ -79,20 +83,11 @@ function defaultSub(tab: string, stage: string | null) {
   return ''
 }
 
-type Step = { id: string; label: string; status?: string; bad?: boolean }
-/** Rij met de onderdelen van een tabblad, in de volgorde waarin je werkt; elk met een korte status. */
-function Steps({ items, active, onPick, plain }: { items: Step[]; active: string; onPick: (id: string) => void; plain?: boolean }) {
-  return (
-    <nav className={'pd-steps' + (plain ? ' plain' : '')} aria-label="Onderdelen">
-      {items.map((s, i) => (
-        <button key={s.id} className={s.id === active ? 'on' : ''} onClick={() => onPick(s.id)} aria-current={s.id === active ? 'page' : undefined}>
-          <b>{plain ? '' : `${i + 1} · `}{s.label}</b>
-          {s.status && <small className={s.bad ? 'bad-text' : ''}>{s.status}</small>}
-        </button>
-      ))}
-    </nav>
-  )
-}
+type Step = { id: string; label: string; icon: IconName; tone: Tone; status?: string; bad?: boolean }
+/** De onderdelen van een tabblad, in de volgorde waarin je werkt; elk met een korte status. */
+const Steps = ({ items, active, onPick }: { items: Step[]; active: string; onPick: (id: string) => void }) => (
+  <Tiles small label="Onderdelen" active={active} onPick={onPick} items={items.map((s) => ({ key: s.id, label: s.label, icon: s.icon, tone: s.tone, note: s.status }))} />
+)
 
 export function ProjectDetail() {
   const { code = '' } = useParams()
@@ -136,6 +131,7 @@ export function ProjectDetail() {
   const va = versions.find((v) => v.version === (a ?? versions[1]?.version))
   const vb = versions.find((v) => v.version === (b ?? versions[0]?.version))
 
+  const images = useProjectImages(project ? [code] : [])
   const wa = (project?.client_phone ?? '').replace(/[^\d+]/g, '').replace(/^\+/, '').replace(/^00/, '').replace(/^0/, '32')
   const n = nums.data
   const t = tl.t
@@ -145,53 +141,53 @@ export function ProjectDetail() {
   // korte status bij elk onderdeel; de stap waar het project nu zit, staat open
   const STEPS: Record<string, Step[]> = {
     aanvraag: [
-      { id: 'vragenlijst', label: 'Wensen van de klant', status: project?.survey_status === 'submitted' ? 'vragenlijst ingediend' : project?.survey_status === 'open' ? 'vragenlijst bezig' : 'vragenlijst en intake' },
+      { id: 'vragenlijst', icon: 'chat', tone: 'klant', label: 'Wensen van de klant', status: project?.survey_status === 'submitted' ? 'vragenlijst ingediend' : project?.survey_status === 'open' ? 'vragenlijst bezig' : 'vragenlijst en intake' },
     ],
     ontwerp: [
-      { id: 'versies', label: 'Ontwerpen', status: versions.length ? `${versions.length} ${versions.length === 1 ? 'versie' : 'versies'} · nieuwste v${versions[0].version}` : 'nog geen ontwerp' },
-      { id: 'kost', label: 'Kostprijs', status: !n ? '' : n.nCost ? `${fmtEur(n.cost)}${n.noPrice ? ` · ${n.noPrice} zonder prijs` : ''}` : 'nog niet berekend', bad: !!n?.noPrice },
-      { id: 'brochure', label: 'Brochure', status: 'voor de klant, zonder prijzen' },
+      { id: 'versies', icon: 'pen', tone: 'klant', label: 'Ontwerpen', status: versions.length ? `${versions.length} ${versions.length === 1 ? 'versie' : 'versies'} · nieuwste v${versions[0].version}` : 'nog geen ontwerp' },
+      { id: 'kost', icon: 'tag', tone: 'prijs', label: 'Kostprijs', status: !n ? '' : n.nCost ? `${fmtEur(n.cost)}${n.noPrice ? ` · ${n.noPrice} zonder prijs` : ''}` : 'nog niet berekend', bad: !!n?.noPrice },
+      { id: 'brochure', icon: 'image', tone: 'mails', label: 'Brochure', status: 'voor de klant, zonder prijzen' },
     ],
     offerte: [
-      { id: 'offerte', label: 'Offerte', status: !n ? '' : n.quote ? [n.quote.number, n.quote.status, n.quote.total_incl != null ? fmtEur(n.quote.total_incl) : null].filter(Boolean).join(' · ') : 'nog geen offerte' },
+      { id: 'offerte', icon: 'doc', tone: 'prijs', label: 'Offerte', status: !n ? '' : n.quote ? [n.quote.number, n.quote.status, n.quote.total_incl != null ? fmtEur(n.quote.total_incl) : null].filter(Boolean).join(' · ') : 'nog geen offerte' },
     ],
     voorbereiding: [
-      { id: 'bestellingen', label: 'Bestellingen', status: !n ? '' : !n.orders.n ? 'nog geen bestellingen' : [n.orders.toOrder ? `${n.orders.toOrder} te bestellen` : null, n.orders.late ? `${n.orders.late} te laat` : null, `${n.orders.inside} van ${n.orders.n} binnen`].filter(Boolean).join(' · '), bad: !!n?.orders.late },
-      { id: 'facturen', label: 'Facturen', status: !n ? '' : n.nInv ? `${fmtEur(n.paid)} van ${fmtEur(n.inv)} betaald` : 'na de offerte' },
+      { id: 'bestellingen', icon: 'cart', tone: 'bestellen', label: 'Bestellingen', status: !n ? '' : !n.orders.n ? 'nog geen bestellingen' : [n.orders.toOrder ? `${n.orders.toOrder} te bestellen` : null, n.orders.late ? `${n.orders.late} te laat` : null, `${n.orders.inside} van ${n.orders.n} binnen`].filter(Boolean).join(' · '), bad: !!n?.orders.late },
+      { id: 'facturen', icon: 'euro', tone: 'betalen', label: 'Facturen', status: !n ? '' : n.nInv ? `${fmtEur(n.paid)} van ${fmtEur(n.inv)} betaald` : 'na de offerte' },
     ],
     productie: [
-      { id: 'productie', label: 'Productie', status: !n?.partner ? (after('production') ? 'productiepakket' : 'productiepakket en partner') : n.partner.picked_up_at ? 'opgehaald' : n.partner.ready_at ? 'klaar bij de partner' : n.partner.status === 'doorgegeven' ? (n.partner.pickup_date ? `ophalen ${day(n.partner.pickup_date)}` : 'ophaaldatum ontbreekt') : 'nog niet doorgegeven', bad: n?.partner?.status === 'doorgegeven' && !n.partner.pickup_date && !n.partner.ready_at },
+      { id: 'productie', icon: 'saw', tone: 'taken', label: 'Productie', status: !n?.partner ? (after('production') ? 'productiepakket' : 'productiepakket en partner') : n.partner.picked_up_at ? 'opgehaald' : n.partner.ready_at ? 'klaar bij de partner' : n.partner.status === 'doorgegeven' ? (n.partner.pickup_date ? `ophalen ${day(n.partner.pickup_date)}` : 'ophaaldatum ontbreekt') : 'nog niet doorgegeven', bad: n?.partner?.status === 'doorgegeven' && !n.partner.pickup_date && !n.partner.ready_at },
     ],
     plaatsing: [
-      { id: 'opdrachten', label: 'Plaatsing en opdrachten', status: [t?.install_start ? `plaatsing ${day(t.install_start)}` : t?.target_install_week ? `plaatsing week ${t.target_install_week.split('-W')[1]}` : 'nog geen plaatsingsdatum', n?.jobsAhead ? `${n.jobsAhead} ${n.jobsAhead === 1 ? 'opdracht' : 'opdrachten'}` : null].filter(Boolean).join(' · ') },
-      { id: 'oplevering', label: 'Oplevering', status: stage === 'closed' ? 'opgeleverd' : stage === 'installation' ? 'PV en werkpunten' : 'na de plaatsing' },
-      { id: 'nacalculatie', label: 'Nacalculatie', status: stage === 'closed' ? 'klaar om na te kijken' : 'na de plaatsing' },
+      { id: 'opdrachten', icon: 'hammer', tone: 'bestellen', label: 'Plaatsing', status: [t?.install_start ? `plaatsing ${day(t.install_start)}` : t?.target_install_week ? `plaatsing week ${t.target_install_week.split('-W')[1]}` : 'nog geen plaatsingsdatum', n?.jobsAhead ? `${n.jobsAhead} ${n.jobsAhead === 1 ? 'opdracht' : 'opdrachten'}` : null].filter(Boolean).join(' · ') },
+      { id: 'oplevering', icon: 'check', tone: 'ophalen', label: 'Oplevering', status: stage === 'closed' ? 'opgeleverd' : stage === 'installation' ? 'PV en werkpunten' : 'na de plaatsing' },
+      { id: 'nacalculatie', icon: 'chart', tone: 'prijs', label: 'Nacalculatie', status: stage === 'closed' ? 'klaar om na te kijken' : 'na de plaatsing' },
     ],
     dossier: [
-      { id: 'mails', label: 'Mails' },
-      { id: 'documenten', label: 'Documenten' },
-      { id: 'tijdlijn', label: 'Activiteit' },
+      { id: 'mails', icon: 'mail', tone: 'mails', label: 'Mails' },
+      { id: 'documenten', icon: 'folder', tone: 'bestellen', label: 'Documenten' },
+      { id: 'tijdlijn', icon: 'clock', tone: 'taken', label: 'Activiteit' },
     ],
   }
   let body: ReactNode = null
   if (project && ph.data) {
     if (tab === 'overzicht') body = null
-    else if (sub === 'mails') body = <MailList project={code} title="Mails" limit={60} />
+    else if (sub === 'mails') body = <MailList project={code} limit={60} />
     else if (sub === 'brochure') body = <BrochurePanel project={code} />
     else if (sub === 'documenten') body = <DocumentsPanel project={code} />
     else if (sub === 'nacalculatie') body = <NacalcPanel project={code} />
     else if (sub === 'oplevering') body = <HandoverPanel project={code} />
-    else if (sub === 'facturen') body = <><Invoices project={code} /><div className="panel"><h2>In Yuki</h2><p className="muted small">Facturen en betalingen uit de boekhouding die bij dit project horen: het offertenummer staat in de omschrijving (bv. "Voorschotfactuur" + offertenummer) of het is een factuur van de app. Andere facturen van deze klant tellen niet mee.</p><YukiHistory clientId={project.client_id} project={code} /></div></>
+    else if (sub === 'facturen') body = <><Invoices project={code} /><div className="panel"><h2>In Yuki <Help>Facturen en betalingen uit de boekhouding die bij dit project horen: het offertenummer staat in de omschrijving (bv. "Voorschotfactuur" + offertenummer) of het is een factuur van de app. Andere facturen van deze klant tellen niet mee.</Help></h2><YukiHistory clientId={project.client_id} project={code} /></div></>
     else if (sub === 'offerte') body = <QuotePanel project={code} />
     else if (sub === 'kost') body = <ProjectCost project={code} onQuote={() => setTab('offerte')} />
     else if (sub === 'productie') body = <ProductionPanel project={code} />
-    else if (sub === 'bestellingen') body = <><Orders project={code} /><div className="panel"><h2>Uit de mailbox</h2><p className="muted small">Orderbevestigingen, facturen en leveringsbons van leveranciers die aan dit project gekoppeld zijn (bijlage gelezen). Na te kijken: Inkoop → Uit je mailbox.</p><MailDocs project={code} /></div></>
+    else if (sub === 'bestellingen') body = <><Orders project={code} /><div className="panel"><h2>Uit de mailbox <Help>Orderbevestigingen, facturen en leveringsbons van leveranciers die aan dit project gekoppeld zijn (bijlage gelezen). Na te kijken: Bestellen, tegel Mailbox.</Help></h2><MailDocs project={code} /></div></>
     else if (sub === 'vragenlijst') body = <><LeadActions p={project} onDone={pq.reload} /><IntakeCard code={code} /><SurveyPanel code={code} focus={focus === 'survey'} /></>
     else if (sub === 'opdrachten') body = <PlanningPanel project={project} />
     else if (sub === 'tijdlijn') body = <EventFeed project={code} title="Tijdlijn" limit={40} />
     else if (sub === 'versies') body = (
       <>
-        {versions[0] && <><p className="small muted">Nieuwste versie v{versions[0].version}</p><VersionStats dvId={versions[0].id} /></>}
+        {versions[0] && <><VersionStats dvId={versions[0].id} /></>}
         {versions.length === 0 ? <p className="muted">Nog geen ontwerp uit PaletteCAD. Gebruik projectcode <b>{code}</b> in het veld "Project" en klik op de knop Supabase.</p> : (
           <DataTable
             rows={versions}
@@ -229,47 +225,43 @@ export function ProjectDetail() {
     )
     else body = <>
       {STAGE_OF[tab] && <PhaseSteps project={project} page={pd!} gates={tl.gates} stage={STAGE_OF[tab]} onTab={setTab} onSaved={page.reload} onDates={() => setParams({ focus: 'datums' }, { replace: true })} />}
-      {STEPS[tab].length > 1 && <Steps items={STEPS[tab]} active={sub} onPick={setTab} plain={tab === 'dossier'} />}
+      {STEPS[tab].length > 1 && <Steps items={STEPS[tab]} active={sub} onPick={setTab} />}
       {body}
     </>
   }
 
   return (
     <section className="pd">
-      <p className="crumbs"><Link to="/projecten">Projecten</Link> / {code}</p>
-      <header className="pd-head">
-        <div className="pd-title">
-          <h1><span className="pd-code">{code}</span>{project?.client_name ?? ''}</h1>
-          {project && <p className="muted">{[project.title, project.site_city].filter(Boolean).join(' · ')}</p>}
-        </div>
-        {project && (
-          <div className="pd-quick">
-            {project.client_email && <a className="pd-q" href={`mailto:${project.client_email}?subject=${encodeURIComponent(`Je project bij Vonstruct (${code})`)}`}>Mail</a>}
-            {project.client_phone && <a className="pd-q" href={`tel:${project.client_phone}`}>Bel</a>}
-            {project.client_phone && wa && <a className="pd-q" href={`https://wa.me/${wa}`} target="_blank" rel="noreferrer">WhatsApp</a>}
-            <button className={'pd-q' + (showClient || clientFocus ? ' on' : '')} onClick={() => setShowClient(!showClient)}>Klantgegevens</button>
-            <button className="pd-q gold" onClick={() => openNew({ kind: 'todo', project: code })}>+ Te doen</button>
-            <button className="pd-q" onClick={() => setParams({ tab: 'overzicht', nieuw: 'afspraak' }, { replace: true })}>+ Afspraak</button>
-            <button className="pd-q" onClick={() => setAddHours(true)}>+ Uren</button>
-          </div>
-        )}
-      </header>
+      <div className="pd-top">
+        <PageHead media={project && <ProjectThumb url={images[code]} title={project.title} />} back={{ to: '/projecten', label: 'Projecten' }} title={project?.client_name ?? project?.title ?? code} sub={project && [project.client_name ? project.title : null, project.site_city, code].filter(Boolean).join(', ')}>
+          {project && <>
+            {project.client_phone && <IconBtn icon="phone" label="Bellen" href={`tel:${project.client_phone}`} />}
+            {project.client_phone && wa && <IconBtn icon="chat" label="WhatsApp" href={`https://wa.me/${wa}`} newTab />}
+            {project.client_email && <IconBtn icon="mail" label="Mailen" href={`mailto:${project.client_email}?subject=${encodeURIComponent(`Je project bij Vonstruct (${code})`)}`} />}
+            <IconBtn icon="person" label="Klantgegevens" on={showClient || !!clientFocus} onClick={() => setShowClient(!showClient)} />
+            <IconBtn icon="cal" label="Afspraak maken" onClick={() => setParams({ tab: 'overzicht', nieuw: 'afspraak' }, { replace: true })} />
+            <IconBtn icon="clock" label="Uren ingeven" onClick={() => setAddHours(true)} />
+            <button className="primary" onClick={() => openNew({ kind: 'todo', project: code })}><Icon n="plus" w={2.2} />Te doen</button>
+          </>}
+        </PageHead>
+      </div>
       {project && (showClient || clientFocus) && <div className="pd-client"><ClientPanel project={project} focus={clientFocus} onSaved={pq.reload} /></div>}
       <div className={'pd-nav' + (focus === 'fase' ? ' focus' : '')}>
         <nav className="pd-tabs pd-phases" aria-label="Overzicht, fasen en dossier van het project" ref={tabsRef}>
           {TAB_IDS.map((id) => {
             const o = n?.open[id]
-            const badge = o && tab !== id ? <span className={'pd-badge' + (o.urgent ? ' red' : '')} title={`${o.n} open ${o.n === 1 ? 'punt' : 'punten'}`}>{o.n}</span> : null
+            const badge = o && tab !== id ? <span className={'k-n' + (o.urgent ? ' late' : '')} title={`${o.n} open ${o.n === 1 ? 'punt' : 'punten'}`}>{o.n}</span> : null
             const ph = PHASE_TABS.find(([x]) => x === id)
-            if (!ph) return <button key={id} className={'plain' + (tab === id ? ' on' : '')} onClick={() => setTab(id)}>{id === 'overzicht' ? 'Overzicht' : 'Dossier'}{badge}</button>
+            if (!ph) return <button key={id} className={'plain' + (tab === id ? ' on' : '')} onClick={() => setTab(id)}><Icon n={id === 'overzicht' ? 'home' : 'folder'} /><b>{id === 'overzicht' ? 'Overzicht' : 'Dossier'}</b>{badge}</button>
             const g = tl.gates.find((x) => x.stage === ph[1])
             const cur = tl.gates.find((x) => !x.passed)
             const closed = !['lead', 'design', 'quote', 'signed', 'production', 'installation'].includes(stage)
             const st = g?.passed ? 'done' : g && g === cur && !closed ? 'now' : ''
             return (
               <button key={id} className={'ph ' + st + (tab === id ? ' on' : '')} onClick={() => setTab(id)} title={g?.gate_label ?? undefined}>
-                <b>{g?.label ?? ph[2]}{badge}</b>
-                <small>{st === 'done' ? '✓ klaar' : st === 'now' ? 'nu' : g?.due ? `tegen ${new Date(g.due + 'T12:00').toLocaleDateString('nl-BE', { day: 'numeric', month: 'short' })}` : '\u00a0'}</small>
+                <Icon n={st === 'done' ? 'check' : PHASE_ICON[ph[1]]} w={st === 'done' ? 2.4 : 1.8} />
+                <b>{g?.label ?? ph[2]}</b>{badge}
+                {g?.due && st !== 'done' && <small>{g.due.slice(8, 10)}/{g.due.slice(5, 7)}</small>}
               </button>
             )
           })}

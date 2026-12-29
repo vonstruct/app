@@ -53,7 +53,7 @@ export function RecalcButton({ dvId, onDone }: { dvId: string; onDone: () => voi
   const fail = [st?.optimizer_status, st?.cost_status].find((s) => String(s ?? '').startsWith('fout'))
   return (
     <div className="recalc">
-      <button onClick={start} disabled={running}>{running ? 'Bezig met herberekenen…' : '↻ Herberekenen'}</button>
+      <button onClick={start} disabled={running}>{running ? 'Bezig met herberekenen…' : 'Herberekenen'}</button>
       <span className="muted small">
         {running
           ? st?.optimizer_status === 'wacht' ? 'In de wachtrij bij GitHub…' : st?.optimizer_status === 'bezig' ? 'Platen optimaliseren…' : 'Kosten berekenen…'

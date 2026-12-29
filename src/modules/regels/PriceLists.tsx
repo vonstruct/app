@@ -1,3 +1,4 @@
+import { Help } from '../../core/kit'
 import { useState } from 'react'
 import { supabase } from '../../core/supabase'
 import { useQuery } from '../../core/useQuery'
@@ -39,7 +40,7 @@ export function PriceLists() {
   }
   return (
     <div className="panel">
-      <h2>Prijslijsten raadplegen</h2>
+      <h2>Prijslijsten <Help>Een prijs aanpassen (hier, of in een tabblad van een versie of in de Kostprijs) bewaart ze als <b>eigen prijs</b> in je eigen prijslijst (Eigen artikels, hieronder): die gaat voor op de prijslijst van de leverancier, in alle projecten. De prijslijsten van de leveranciers zelf worden bij elke update overschreven, daarom komt je prijs nooit daarin. Zoeken gaat eerst op artikelnummer, anders op tekst, in alle prijslijsten, je eigen prijslijst en prijzen uit mails.</Help></h2>
       <div className="table-wrap">
         <table>
           <thead><tr><th>Leverancier</th><th className="num">Artikels</th><th>Laatst bijgewerkt</th></tr></thead>
@@ -57,7 +58,6 @@ export function PriceLists() {
       <div className="toolbar">
         <input value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') run() }} placeholder="artikelnummer (of naam)" />
         <button onClick={run} disabled={busy}>{busy ? 'Zoeken…' : 'Zoeken'}</button>
-        <span className="small muted">eerst op artikelnummer, anders op tekst · in alle prijslijsten, je eigen prijslijst en prijzen uit mails</span>
       </div>
       {hits && <p className="small muted">{how}{!hits.length && ' Probeer een korter woord.'}</p>}
       {hits && hits.length > 0 && (
@@ -79,11 +79,6 @@ export function PriceLists() {
           </table>
         </div>
       )}
-      <p className="small muted">
-        Een prijs aanpassen (hier, of in een tabblad van een versie of in de Kostprijs) bewaart ze als <b>eigen prijs</b> in je eigen prijslijst
-        (Eigen artikels, hieronder): die gaat voor op de prijslijst van de leverancier, in alle projecten. De prijslijsten van de leveranciers
-        zelf worden bij elke update overschreven, daarom komt je prijs nooit daarin.
-      </p>
     </div>
   )
 }

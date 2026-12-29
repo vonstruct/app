@@ -5,7 +5,7 @@ import { toast } from '../../core/toast'
 /**
  * Uitvoering van een plaatmateriaal in een project (9/11/2026, vervangt "besteld door" en het vinkje "onderaannemer"):
  * - Vonstruct = plaatkost telt mee, Vonstruct bestelt (tabel plate_execution);
- * - een partner (Vlinth) = plaatkost + productiekost, op de bestelling van de partner (plate_execution);
+ * - een partner = plaatkost + productiekost, op de bestelling van de partner (plate_execution);
  * - een firma (regel uitvoering_platen, bv. GF Group, of "Andere…") = uitbesteed: enkel de offerteprijs (project_outsourcing).
  * Daarna wordt de versie opnieuw berekend (platen, kanten, productiekost), behalve als enkel de firma wijzigt.
  */
@@ -18,7 +18,7 @@ function loadExecOptions() {
       supabase.from('partners').select('name').eq('active', true),
       supabase.from('rule_settings').select('value').eq('key', 'uitvoering_platen').maybeSingle(),
     ])
-    if (p.error || r.error) { cache = null; return { partners: ['Vlinth'], firms: [] } }
+    if (p.error || r.error) { cache = null; return { partners: [], firms: [] } }
     const partners = (p.data ?? []).map((x: { name: string }) => x.name).filter(Boolean)
     const firms = ((r.data?.value as { firmas?: string[] } | null)?.firmas ?? []).map((f) => String(f).trim()).filter(Boolean)
     return { partners, firms }

@@ -24,12 +24,12 @@ type Item = { prio: number; kind: string; category: string; project_code: string
 /** Het menu (29/12/2026, visueel ontwerp): pictogram + één woord. `on` = adressen waarbij het oplicht. */
 const MENU: { label: string; to: string; icon: IconName; phone?: boolean; on: RegExp }[] = [
   { label: 'Overzicht', to: '/overzicht', icon: 'home', phone: true, on: /^\/overzicht/ },
-  { label: 'Projecten', to: '/projecten', icon: 'kast', phone: true, on: /^\/projecten/ },
+  { label: 'Projecten', to: '/projecten', icon: 'kast', phone: true, on: /^\/(projecten|facturen(?!.*tab=aankoop))/ },
   { label: 'Bestellen', to: '/bestellingen', icon: 'cart', phone: true, on: /^\/(bestellingen|facturen\?.*tab=aankoop)/ },
   { label: 'Agenda', to: '/agenda', icon: 'cal', phone: true, on: /^\/(agenda|opdrachten|capaciteit|taken)/ },
   { label: 'Relaties', to: '/relaties', icon: 'people', on: /^\/relaties/ },
 ]
-const BEHEER = /^\/(beheer|cijfers|instellingen|regels|mails|inbox|portaal|facturen(?!.*tab=aankoop))/
+const BEHEER = /^\/(beheer|cijfers|instellingen|regels|mails|inbox|portaal)/
 
 /**
  * Kader van de app: op de computer een smalle balk links met pictogrammen, op de gsm een kopbalk en vier tabs onderaan.
@@ -45,7 +45,7 @@ export function Layout() {
   const ask = () => window.dispatchEvent(new Event('von-open'))
 
   const page = (
-    <main>
+    <main className={loc.pathname === '/portaal' ? undefined : 'skin'}>
       <ErrorBoundary key={loc.pathname}>
         <Outlet />
       </ErrorBoundary>

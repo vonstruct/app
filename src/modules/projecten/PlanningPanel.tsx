@@ -1,3 +1,4 @@
+import { Icon } from '../../core/icons'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { invokeAgenda, supabase } from '../../core/supabase'
@@ -118,9 +119,8 @@ export function PlanningPanel({ project }: { project: ProjectRow }) {
       <div className="planning-head">
         <h2>Afspraken en opdrachten</h2>
         <div className="toolbar">
-          <button onClick={() => setOpen(newJob())}>+ Opdracht</button>
-          <button onClick={() => setNewEv(true)}>+ Afspraak</button>
-          <Link to="/agenda">Agenda →</Link>
+          <button onClick={() => setOpen(newJob())}><Icon n="plus" />Opdracht</button>
+          <button onClick={() => setNewEv(true)}><Icon n="plus" />Afspraak</button>
         </div>
       </div>
       {pending.length > 0 && <p className="notice">{pending.length} opdracht{pending.length > 1 ? 'en wachten' : ' wacht'} op bevestiging{pending.some((j) => j.changed_by && j.changed_by !== 'vonstruct') ? ' (moment gewijzigd door onderaannemer of klant)' : ''}.</p>}
@@ -144,9 +144,9 @@ export function PlanningPanel({ project }: { project: ProjectRow }) {
                   <span className={'planning-kind k-' + i.kind}>{i.kind === 'opdracht' ? 'Opdracht' : i.kind === 'afspraak' ? 'Afspraak' : 'Mijlpaal'}</span>
                   <strong>{i.title}</strong>
                   {i.sub && <span className="muted small">{i.sub}{j?.job_type ? ` · ${j.job_type}` : ''}</span>}
-                  {i.location && <span className="muted small">📍 {i.location}</span>}
-                  {j && j.changed_by && j.changed_by !== 'vonstruct' && j.status === 'gepland' && <span className="small jobs-prop">⇄ Moment gewijzigd door {j.changed_by === 'klant' ? 'de klant' : 'de onderaannemer'}{j.change_note ? ` – “${j.change_note}”` : ''}</span>}
-                  {j?.sub_note && <span className="small">💬 {j.sub_note}</span>}
+                  {i.location && <span className="muted small">{i.location}</span>}
+                  {j && j.changed_by && j.changed_by !== 'vonstruct' && j.status === 'gepland' && <span className="small jobs-prop">Moment gewijzigd door {j.changed_by === 'klant' ? 'de klant' : 'de onderaannemer'}{j.change_note ? ` – “${j.change_note}”` : ''}</span>}
+                  {j?.sub_note && <span className="small">{j.sub_note}</span>}
                 </span>
                 {j && (
                   <span className="planning-side">

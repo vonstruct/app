@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router'
+import { Icon } from './icons'
 import { supabase } from './supabase'
 
 /** Mails uit info@ en olivier@ (tabel mail_messages, gevuld door Edge Function mail-sync). Per project, of de hele inbox. */
@@ -36,15 +37,15 @@ function MailItem({ m, open, onToggle, onChanged, showProject }: { m: MailRow; o
   return (
     <li className={'ml-item' + (waiting(m) ? ' wait' : '') + (m.urgency === 1 && waiting(m) ? ' urgent' : '') + (open ? ' open' : '')}>
       <button className="ml-row" onClick={onToggle}>
-        <span className="ml-dir" title={m.direction === 'in' ? 'ontvangen' : 'verzonden'}>{m.direction === 'in' ? '↘' : '↗'}</span>
+        <span className={'ovn-ico ' + (m.direction === 'in' ? 'c-mails' : 'c-taken')} title={m.direction === 'in' ? 'ontvangen' : 'verzonden'}><Icon n={m.direction === 'in' ? 'mail' : 'link'} /></span>
         <span className="ml-main">
-          <span className="ml-top"><strong>{who}</strong>{m.party_kind && <span className="ml-kind">{m.party_kind}</span>}<span className="ml-subj">{m.subject ?? '(zonder onderwerp)'}</span>{m.has_attachments && <span title="bijlage">📎</span>}</span>
+          <span className="ml-top"><strong>{who}</strong>{m.party_kind && <span className="ml-kind">{m.party_kind}</span>}<span className="ml-subj">{m.subject ?? '(zonder onderwerp)'}</span>{m.has_attachments && <span title="bijlage" className="muted small">bijlage</span>}</span>
           <span className="muted small">{m.summary ?? m.snippet}</span>
         </span>
         <span className="ml-side">
           <span className="muted small">{fmt(m.at)}</span>
           {m.direction === 'in' && m.replied ? <span className="chip ok">beantwoord</span>
-            : m.proposal_status === 'voorstel' ? <Link to="/von" className="chip gold" onClick={(e) => e.stopPropagation()}>✨ voorstel klaar</Link>
+            : m.proposal_status === 'voorstel' ? <Link to="/von" className="chip gold" onClick={(e) => e.stopPropagation()}>voorstel klaar</Link>
             : m.proposal_status === 'uitgevoerd' ? <span className="chip ok">✓ antwoord verstuurd of concept</span>
             : waiting(m) ? <span className="chip warn">wacht op antwoord</span> : null}
         </span>
@@ -59,7 +60,7 @@ function MailItem({ m, open, onToggle, onChanged, showProject }: { m: MailRow; o
           </p>
           <pre className="ml-text">{body ?? 'Laden…'}</pre>
           <div className="toolbar">
-            {m.direction === 'in' && <button className="primary" disabled={busy} onClick={propose}>{busy ? 'VON schrijft…' : '✨ Antwoord laten voorstellen'}</button>}
+            {m.direction === 'in' && <button className="primary" disabled={busy} onClick={propose}>{busy ? 'VON schrijft…' : 'Antwoord laten voorstellen'}</button>}
             {m.web_link && <a className="btn-plain" href={m.web_link} target="_blank" rel="noreferrer">Openen in Outlook</a>}
             {waiting(m) && <button className="link" onClick={dismiss}>Geen antwoord nodig</button>}
           </div>
@@ -97,13 +98,13 @@ export function MailList({ project, focus, title, limit = 40 }: { project?: stri
   return (
     <div className="panel mail-list">
       <div className="ml-head">
-        <h2>{title ?? 'Mails'}</h2>
+        {title && <h2>{title}</h2>}
         <div className="segmented small">
           {(['wacht', 'alle', 'in', 'out'] as Filter[]).map((f) => (
             <button key={f} className={f === filter ? 'on' : ''} onClick={() => setFilter(f)}>{f === 'wacht' ? 'Wacht op antwoord' : f === 'alle' ? 'Alle' : f === 'in' ? 'Ontvangen' : 'Verzonden'}</button>
           ))}
         </div>
-        <input className="search-input" placeholder="Zoeken…" value={search} onChange={(e) => setSearch(e.target.value)} />
+        <input className="search-input" placeholder="Zoeken" type="search" aria-label="Zoek in mails" value={search} onChange={(e) => setSearch(e.target.value)} />
         {!project && <label className="check small"><input type="checkbox" checked={bulk} onChange={(e) => setBulk(e.target.checked)} /> ook nieuwsbrieven</label>}
       </div>
       {rows === null ? <p className="muted small">Laden…</p> : rows.length === 0 ? (

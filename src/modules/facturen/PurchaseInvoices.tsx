@@ -4,8 +4,9 @@ import { supabase } from '../../core/supabase'
 import { useQuery } from '../../core/useQuery'
 import { ErrorBox, Loading } from '../../core/ui'
 import { fmtEur } from '../../core/format'
+import { Icon } from '../../core/icons'
+import { Empty } from '../../core/kit'
 import { toast } from '../../core/toast'
-import { RuleLink } from '../../core/RuleLink'
 
 /**
  * Inkoop → Aankoopfacturen (verkoop: Projecten → Verkoopfacturen, `Invoices`). Vroeger Planning → Facturen met tab Verkoop en Aankoop (openstaande leveranciersfacturen uit Yuki, view `app_purchase_invoices`).
@@ -66,19 +67,18 @@ export function PurchaseInvoices() {
           <button className={filter === 'open' ? 'on' : ''} onClick={() => setFilter('open')}>Te betalen</button>
           <button className={filter === 'alles' ? 'on' : ''} onClick={() => setFilter('alles')}>Alles</button>
         </div>
-        <button disabled={busy} onClick={sync}>{busy ? 'Ophalen…' : 'Ophalen uit Yuki'}</button>
+        <button disabled={busy} onClick={sync}><Icon n="refresh" />{busy ? 'Ophalen…' : 'Yuki'}</button>
       </div>
-      <p className="muted small">Uit Yuki (Aankoop → Onbetaalde facturen), elk uur bijgewerkt. Betalen doe je zelf via je bank of Yuki; domiciliëring en kaartbetalingen staan apart (lijst in <RuleLink s="Facturen" />). Koppel een factuur aan een bestelling, dan komt het werkelijke bedrag in de nacalculatie (excl. btw, geschat: Belgische leverancier 21 %, buitenland 0 %).</p>
       <ErrorBox error={q.error} />
-      {!rows.length && <p className="muted">Geen openstaande leveranciersfacturen.</p>}
+      {!rows.length && <Empty>Alles betaald</Empty>}
       {rows.map((r) => {
         const [lbl, cls] = r.state === 'automatisch' && r.auto_paid === 'kaart' ? ['Kaart', 'muted'] : STATE[r.state] ?? [r.state, '']
         return (
           <div key={r.yuki_id} className="order-row">
             <div className="order-head pi-head">
-              <span className={'jo-pill ' + cls}>{lbl}</span>
+              <span className="ovn-ico c-betalen"><Icon n="euro" /></span>
               <div className="order-main">
-                <strong>{r.supplier}</strong>
+                <strong>{r.supplier}</strong> <span className={'jo-pill ' + cls}>{lbl}</span>
                 <div className="muted small">{r.reference}{r.description ? ' · ' + r.description.replace(/^Factuur van [^,]*,\s*/, '') : ''}</div>
                 <div className="pi-link small">
                   <select value={r.order_id ?? ''} onChange={(e) => link(r.yuki_id, e.target.value || null)}>

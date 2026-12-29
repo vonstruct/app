@@ -2,7 +2,7 @@ import { createElement } from 'react'
 import type { AppModule } from '../../core/module'
 import { lazyPage } from '../../core/lazy'
 
-const OrdersPage = lazyPage(() => import('../bestellingen/MailDocs'), 'OrdersPage')
+const InkoopPage = lazyPage(() => import('./InkoopPage'), 'InkoopPage')
 const FacturenRoute = lazyPage(() => import('./FacturenRoute'), 'FacturenRoute')
 
 /**
@@ -15,7 +15,7 @@ const inkoop: AppModule = {
   path: '/bestellingen',
   also: ['/facturen?tab=aankoop'],
   routes: [
-    { path: '/bestellingen', element: createElement(OrdersPage) },
+    { path: '/bestellingen', element: createElement(InkoopPage) },
     { path: '/facturen', element: createElement(FacturenRoute) },
   ],
 }
