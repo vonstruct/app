@@ -1,7 +1,9 @@
 import { createElement } from 'react'
 import type { AppModule } from '../../core/module'
-import { OrdersPage } from '../bestellingen/MailDocs'
-import { FacturenRoute } from './FacturenRoute'
+import { lazyPage } from '../../core/lazy'
+
+const OrdersPage = lazyPage(() => import('../bestellingen/MailDocs'), 'OrdersPage')
+const FacturenRoute = lazyPage(() => import('./FacturenRoute'), 'FacturenRoute')
 
 /**
  * Inkoop (7 nov 2026): bestellingen, documenten uit de mailbox en aankoopfacturen op één plek.

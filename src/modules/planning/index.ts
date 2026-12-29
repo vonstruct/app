@@ -1,10 +1,12 @@
 import { createElement } from 'react'
 import type { AppModule } from '../../core/module'
 import { AGENDA, Section } from '../../core/Section'
-import { Agenda } from '../agenda/Agenda'
-import { JobsOverview } from '../opdrachten/JobsOverview'
-import { Capacity } from '../capaciteit/Capacity'
 import { Tasks } from '../../core/Tasks'
+import { lazyPage } from '../../core/lazy'
+
+const Agenda = lazyPage(() => import('../agenda/Agenda'), 'Agenda')
+const JobsOverview = lazyPage(() => import('../opdrachten/JobsOverview'), 'JobsOverview')
+const Capacity = lazyPage(() => import('../capaciteit/Capacity'), 'Capacity')
 
 /**
  * Agenda = afspraken, opdrachten en capaciteit (7 nov 2026; vroeger "Planning", met ook bestellingen, facturen en taken).

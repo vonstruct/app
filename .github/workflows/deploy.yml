@@ -41,6 +41,7 @@ jobs:
           npx vite preview --port 4173 --strictPort > /tmp/preview.log 2>&1 &
           for i in $(seq 1 30); do curl -sf http://localhost:4173/ > /dev/null && break; sleep 1; done
           node tests/smoke.mjs
+          node tests/snelheid.mjs
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist

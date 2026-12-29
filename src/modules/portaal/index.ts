@@ -1,7 +1,9 @@
 import { createElement } from 'react'
 import type { AppModule } from '../../core/module'
 import { SETTINGS, Section } from '../../core/Section'
-import { PortalPreview } from './PortalPreview'
+import { lazyPage } from '../../core/lazy'
+
+const PortalPreview = lazyPage(() => import('./PortalPreview'), 'PortalPreview')
 
 const portaal: AppModule = {
   id: 'portaal',

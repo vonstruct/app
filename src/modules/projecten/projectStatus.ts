@@ -1,4 +1,5 @@
 import { supabase } from '../../core/supabase'
+import { onToday, todaySince } from '../../core/today'
 import { useCallback, useEffect, useState } from 'react'
 import type { ProjectRow } from '../../core/projects'
 import type { Flag } from '../controltower/ControlTower'
@@ -79,6 +80,7 @@ export function numbersOf(d: ProjectPage): ProjectNumbers {
  */
 type PageRes = { data: ProjectPage | null; error: { message: string } | null }
 const VERS = 30_000
+const openPoints = (items: unknown[], code: string) => (items as Flag[]).filter((x) => x.project_code === code && x.category !== 'systeem')
 const pageCache = new Map<string, { data: ProjectPage; at: number }>()
 const pageInflight = new Map<string, Promise<PageRes>>()
 function loadPage(code: string, force: boolean): Promise<PageRes> {
@@ -86,9 +88,13 @@ function loadPage(code: string, force: boolean): Promise<PageRes> {
   if (cur && !force) return cur
   // opnieuw laden na een wijziging terwijl er nog een verzoek loopt: daarna één keer, nooit tegelijk
   const start: Promise<unknown> = cur ? cur.then(() => undefined, () => undefined) : Promise.resolve()
+  let t0 = Date.now()
   const p: Promise<PageRes> = start
-    .then(() => supabase.rpc('project_page', { p_code: code }))
+    .then(() => { t0 = Date.now(); return supabase.rpc('project_page', { p_code: code }) })
     .then(({ data, error }) => {
+      // kwam er intussen een nieuwere lijst van Vandaag binnen, dan die gebruiken
+      const t = data ? todaySince(t0) : null
+      if (t) (data as ProjectPage).today = openPoints(t.items, code)
       if (data) pageCache.set(code, { data: data as ProjectPage, at: Date.now() })
       return { data: (data as ProjectPage | null) ?? null, error }
     }, (e: unknown) => ({ data: null, error: { message: String(e) } }))
@@ -117,5 +123,12 @@ export function useProjectPage(code: string) {
     })
     return () => { alive = false }
   }, [code, tick])
+  // nieuwe lijst van Vandaag (na een wijziging): enkel de open punten van dit project vervangen, zonder de hele pagina opnieuw te vragen
+  useEffect(() => onToday((t) => {
+    const today = openPoints(t.items, code)
+    const c = pageCache.get(code)
+    if (c) pageCache.set(code, { ...c, data: { ...c.data, today } })
+    setData((d) => (d ? { ...d, today } : d))
+  }), [code])
   return { data, error, loading, reload }
 }

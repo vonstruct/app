@@ -2,7 +2,9 @@ import { createElement } from 'react'
 import type { AppModule } from '../../core/module'
 import { SETTINGS, Section } from '../../core/Section'
 import { ControlTower } from './ControlTower'
-import { Mails } from './Mails'
+import { lazyPage } from '../../core/lazy'
+
+const Mails = lazyPage(() => import('./Mails'), 'Mails')
 
 const controltower: AppModule = {
   id: 'controltower',

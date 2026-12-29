@@ -210,7 +210,7 @@ const tables = {
   app_purchase_invoices: [], app_client_ledger: [],
 }
 const rpc = {
-  my_role: 'beheerder', nav_counts: { inbox: 2, von: 1 }, today_items: today, my_display_name: 'Jan Peeters', my_language: 'nl', next_free_install_week: '2099-W14',
+  my_role: 'beheerder', nav_counts: { inbox: 2, von: 1 }, today_items: today, today_page: { items: today, nav: { inbox: 2, von: 1 }, updated_at: iso(0) }, today_refresh: { items: today, nav: { inbox: 2, von: 1 }, updated_at: iso(0) }, my_display_name: 'Jan Peeters', my_language: 'nl', next_free_install_week: '2099-W14',
   // verzonnen cijfers voor de pagina Cijfers
   report_page: {
     year: 2099,

@@ -1,6 +1,8 @@
 import { createElement } from 'react'
 import type { AppModule } from '../../core/module'
-import { VonPage } from './VonPage'
+import { lazyPage } from '../../core/lazy'
+
+const VonPage = lazyPage(() => import('./VonPage'), 'VonPage')
 
 const von: AppModule = {
   id: 'von',

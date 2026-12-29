@@ -1,6 +1,8 @@
 import { createElement } from 'react'
 import type { AppModule } from '../../core/module'
-import { RelationsPage } from './RelationsPage'
+import { lazyPage } from '../../core/lazy'
+
+const RelationsPage = lazyPage(() => import('./RelationsPage'), 'RelationsPage')
 
 const relaties: AppModule = {
   id: 'relaties',

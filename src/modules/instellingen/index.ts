@@ -1,7 +1,9 @@
 import { createElement } from 'react'
 import type { AppModule } from '../../core/module'
 import { SETTINGS, Section } from '../../core/Section'
-import { Settings } from './Settings'
+import { lazyPage } from '../../core/lazy'
+
+const Settings = lazyPage(() => import('./Settings'), 'Settings')
 
 const instellingen: AppModule = {
   id: 'instellingen',

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
-import { supabase } from '../../core/supabase'
+import { invokeAgenda, supabase } from '../../core/supabase'
 import { RouteLinks } from '../../core/address'
 import { JOB_STATUS, SLOTS, JobEditor, type Job, type JobDraft } from './JobEditor'
 import { DateTimeInput } from '../../core/DateInput'
@@ -142,9 +142,9 @@ export function Agenda() {
     setEvents(null)
     const now = new Date()
     const [ag, pr, up] = await Promise.all([
-      supabase.functions.invoke('agenda', { body: { action: 'list', from: from.toISOString(), to: to.toISOString() } }),
+      invokeAgenda({ body: { action: 'list', from: from.toISOString(), to: to.toISOString() } }),
       supabase.from('app_projects').select('project_code,title,client_name,intro_at,target_install_week,phase'),
-      supabase.functions.invoke('agenda', { body: { action: 'list', from: now.toISOString(), to: addDays(now, 45).toISOString() } }),
+      invokeAgenda({ body: { action: 'list', from: now.toISOString(), to: addDays(now, 45).toISOString() } }),
     ])
     setProjects((pr.data as Proj[]) ?? [])
     setUpcoming(up.error ? [] : ((up.data as { events?: Ev[] })?.events ?? []).filter((e) => new Date(e.end) > now && e.show_as !== 'free'))
@@ -389,7 +389,7 @@ function Upcoming({ items, cls, onPick }: { items: Ev[] | null; cls: (e: Ev) => 
 }
 
 async function call(body: Record<string, unknown>) {
-  const { data, error } = await supabase.functions.invoke('agenda', { body })
+  const { data, error } = await invokeAgenda({ body })
   return error ? (await (error as { context?: Response }).context?.json?.().catch(() => null))?.error ?? error.message : (data as { error?: string })?.error ?? null
 }
 
@@ -632,7 +632,7 @@ export function NewEvent({ day, projects, onClose, onCreated, project = '', init
     if (!title.trim()) return setErr('Geef de afspraak een titel.')
     setBusy(true)
     const s = new Date(start)
-    const { data, error } = await supabase.functions.invoke('agenda', { body: { action: 'create', title, start: s.toISOString(), end: new Date(s.getTime() + dur * 60000).toISOString(), location: loc, online: teams, attendees: invite && clientEmail ? [clientEmail] : undefined } })
+    const { data, error } = await invokeAgenda({ body: { action: 'create', title, start: s.toISOString(), end: new Date(s.getTime() + dur * 60000).toISOString(), location: loc, online: teams, attendees: invite && clientEmail ? [clientEmail] : undefined } })
     const e = error ? (await (error as { context?: Response }).context?.json?.().catch(() => null))?.error ?? error.message : (data as { error?: string })?.error
     if (!e && (data as { id?: string })?.id && (info || c || proj)) await saveNote((data as { id: string }).id, info, c, proj)
     setBusy(false)

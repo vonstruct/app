@@ -1,7 +1,9 @@
 import { createElement } from 'react'
 import type { AppModule } from '../../core/module'
 import { SETTINGS, Section } from '../../core/Section'
-import { RulesPage } from './RulesPage'
+import { lazyPage } from '../../core/lazy'
+
+const RulesPage = lazyPage(() => import('./RulesPage'), 'RulesPage')
 
 const regels: AppModule = {
   id: 'regels',

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
-import { supabase } from '../../core/supabase'
+import { invokeAgenda, supabase } from '../../core/supabase'
 import type { ProjectRow } from '../../core/projects'
 import { RouteLinks } from '../../core/address'
 import { JobEditor, JOB_STATUS, SLOTS, type Job, type JobDraft } from '../agenda/JobEditor'
@@ -53,7 +53,7 @@ export function useProjectPlanning(project: ProjectRow) {
   const loadEvents = useCallback(async () => {
     const from = new Date(Date.now() - 90 * 86400000), to = new Date(Date.now() + 240 * 86400000)
     const [ag, nt] = await Promise.all([
-      supabase.functions.invoke('agenda', { body: { action: 'list', from: from.toISOString(), to: to.toISOString() } }),
+      invokeAgenda({ body: { action: 'list', from: from.toISOString(), to: to.toISOString() } }),
       supabase.from('agenda_notes').select('event_key,project_code').not('project_code', 'is', null),
     ])
     const linked = new Map(((nt.data ?? []) as { event_key: string; project_code: string }[]).map((n) => [n.event_key, n.project_code]))

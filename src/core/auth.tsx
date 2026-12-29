@@ -2,12 +2,16 @@ import { useEffect, useState, type ReactNode } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { supabase } from './supabase'
 import logo from '../assets/vonstruct-logo.webp'
-import { LangPicker, Portal, type PortalRole } from '../portal/Portal'
-import { ActionResult } from '../portal/ActionResult'
-import { JobPublic } from '../portal/JobPublic'
+import type { PortalRole } from '../portal/Portal'
+import { LangPicker } from '../portal/LangPicker'
+import { lazyPage } from './lazy'
 import { MfaGate } from './Mfa'
 import { ErrorBoundary } from './ErrorBoundary'
 import { storeLang, storedLang, tr, type Lang } from '../portal/i18n'
+
+const Portal = lazyPage<'Portal', { role: PortalRole }>(() => import('../portal/Portal') as never, 'Portal')
+const ActionResult = lazyPage(() => import('../portal/ActionResult'), 'ActionResult')
+const JobPublic = lazyPage(() => import('../portal/JobPublic'), 'JobPublic')
 
 type Role = 'beheerder' | PortalRole
 

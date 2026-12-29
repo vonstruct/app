@@ -1,9 +1,11 @@
 import { createElement } from 'react'
 import type { AppModule } from '../../core/module'
-import { ProjectList } from './ProjectList'
-import { ProjectDetail } from './ProjectDetail'
-import { VersionView } from './VersionView'
-import { Cijfers } from './Cijfers'
+import { lazyPage } from '../../core/lazy'
+
+const ProjectList = lazyPage(() => import('./ProjectList'), 'ProjectList')
+const ProjectDetail = lazyPage(() => import('./ProjectDetail'), 'ProjectDetail')
+const VersionView = lazyPage(() => import('./VersionView'), 'VersionView')
+const Cijfers = lazyPage(() => import('./Cijfers'), 'Cijfers')
 
 const projecten: AppModule = {
   id: 'projecten',

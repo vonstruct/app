@@ -1,9 +1,10 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { HoursQuickAdd } from '../../core/Hours'
-import { supabase } from '../../core/supabase'
+import { invokeAgenda, supabase } from '../../core/supabase'
 import { useQuery } from '../../core/useQuery'
-import { ErrorBox, Loading } from '../../core/ui'
+import { useToday } from '../../core/today'
+import { Loading } from '../../core/ui'
 import { ProposalCard } from '../von/VonPage'
 import { useProjects, type ProjectProgress, type ProjectRow } from '../../core/projects'
 
@@ -144,10 +145,10 @@ const dueShort = (d: string | null) => {
  * (rood = er moet vandaag iets), klik op een tegel = de korte lijst van dat onderwerp, één regel per punt met één knop.
  * VON-voorstellen: één gouden regel bovenaan. Systemen enkel als er iets mis is. Rechts de agenda en de lopende projecten (op de gsm eronder).
  * "Wat de agents deden" en "Mag … voortaan zelf?" staan sinds v5 op de VON-pagina; lopende projecten onder Projecten.
- * Bron: RPC today_items (app_today), today_categories, ct_snooze, tasks (taken buiten de app).
+ * Bron: core/today.ts (RPC today_page = klaargezette app_today), today_categories, ct_snooze, tasks (taken buiten de app).
  */
 export function ControlTower() {
-  const flags = useQuery<Flag[]>(async () => { const { data, error } = await supabase.rpc('today_items'); return { data: (data ?? []) as Flag[], error } }, [])
+  const flags = useToday<Flag>()
   const cats = useQuery<Cat[]>(() => supabase.from('today_categories').select('*').order('sort'), [])
   const projects = useProjects()
   const active = (projects.data ?? []).filter((p) => p.phase_active !== false)
@@ -165,7 +166,7 @@ export function ControlTower() {
     .then(({ data }) => setSnoozed(new Set((data ?? []).map((r: { key: string }) => r.key)))), [])
   useEffect(() => { loadSnooze() }, [loadSnooze])
 
-  const all = (flags.data ?? []).filter((f) => !snoozed.has(keyOf(f)) && !gone.has(keyOf(f)))
+  const all = (flags.data?.items ?? []).filter((f) => !snoozed.has(keyOf(f)) && !gone.has(keyOf(f)))
   const sys = all.filter((f) => f.category === 'systeem')
   const work = all.filter((f) => f.category !== 'systeem')
   const von = work.filter((f) => f.kind === 'von_voorstel' && !!f.ref)
@@ -219,7 +220,7 @@ export function ControlTower() {
     if (error) { toast.show('Niet bewaard: ' + error.message); return }
     hide(keyOf(f), label, () => supabase.from('orders').update({ status: before?.status ?? 'bevestigd', delivered_at: before?.delivered_at ?? null }).eq('id', f.ref!))
   }
-  const proposalDone = (f: Flag) => { setGone((s) => new Set(s).add(keyOf(f))); setOpen(null); toast.show('Voorstel afgehandeld'); flags.reload() }
+  const proposalDone = (f: Flag) => { setGone((s) => new Set(s).add(keyOf(f))); setOpen(null); toast.show('Voorstel afgehandeld') }
 
   const list = sel === 'von' ? von : work.filter((f) => f.category === sel).sort((a, b) => a.prio - b.prio)
 
@@ -318,9 +319,9 @@ export function ControlTower() {
     <section className="vd5">
       <header className="vd5-head">
         <h1>Vandaag</h1>
+        {flags.data && <span className="muted small vd5-fresh">bijgewerkt om {hm(flags.data.updated_at)}</span>}
       </header>
       {hours && <HoursQuickAdd jobId={hours.job} onClose={() => setHours(null)} onSaved={() => flags.reload()} />}
-      <ErrorBox error={flags.error ?? cats.error} />
       {sys.length > 0 && (
         <div className="vd5-sys" role="alert">
           <span className="vd5-dot now" aria-hidden="true" />
@@ -329,9 +330,13 @@ export function ControlTower() {
             : <Link key={keyOf(f)} to={a.to}>{f.title}</Link> })}</span>
         </div>
       )}
-      {loading ? (flags.error || cats.error ? null : <Loading />) : (
-        <div className="vd5-grid">
+      <div className="vd5-grid">
+        {loading ? <div className="vd5-main">{flags.error || cats.error
+          ? <div className="panel" role="alert"><h2>Vandaag kon niet laden</h2><p className="muted">De database antwoordde niet op tijd. Je punten zijn er nog, ze konden enkel niet getoond worden.</p>
+              <button className="primary" onClick={() => { flags.reload(); cats.reload() }}>Opnieuw proberen</button></div>
+          : <Loading />}</div> : (
           <div className="vd5-main">
+            {flags.error && <p className="muted small" role="status">Vernieuwen lukte niet; je ziet de lijst van {hm(flags.data!.updated_at)}. <button onClick={flags.reload}>Opnieuw proberen</button></p>}
             {von.length > 0 && (
               <button className={'vd5-von' + (sel === 'von' ? ' on' : '')} onClick={() => pick('von')}>
                 <span className="vd-vdot" aria-hidden="true">V</span>
@@ -374,9 +379,10 @@ export function ControlTower() {
               ) : list.length === 0 ? <p className="vd5-empty">Niets te doen bij {selLabel.toLowerCase()}.</p> : sel === 'bestellingen' ? <OrdersView /> : <><Cols />{list.map((f) => <Row key={keyOf(f)} f={f} />)}</>}
             </section>
           </div>
-          <aside className="vd5-side"><YourDay /><ActiveProjects projects={active} /></aside>
-        </div>
-      )}
+        )}
+        {/* agenda en projecten laden meteen, los van de lijst */}
+        <aside className="vd5-side"><YourDay /><ActiveProjects projects={active} /></aside>
+      </div>
       {toast.el}
     </section>
   )
@@ -396,7 +402,7 @@ function YourDay() {
   useEffect(() => {
     const from = startOfDay(new Date()), to = new Date(from.getTime() + 2 * 86400000)
     Promise.all([
-      supabase.functions.invoke('agenda', { body: { action: 'list', from: from.toISOString(), to: to.toISOString() } }),
+      invokeAgenda({ body: { action: 'list', from: from.toISOString(), to: to.toISOString() } }),
       supabase.from('jobs').select('id,title,start_at,end_at,slot,status,outlook_event_id,for_me,subcontractors(name),partners(name)').neq('status', 'geannuleerd').lt('start_at', to.toISOString()).gt('end_at', from.toISOString()),
     ]).then(([ag, jb]) => {
       type J = { id: string; title: string; start_at: string; end_at: string; slot: string | null; status: string; outlook_event_id: string | null; for_me: boolean; subcontractors: { name: string } | null; partners: { name: string } | null }

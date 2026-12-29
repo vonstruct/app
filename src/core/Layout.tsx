@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router'
 import { modules } from '../modules/registry'
 import { supabase } from './supabase'
+import { startToday, useToday } from './today'
 import logo from '../assets/vonstruct-logo.webp'
 import { Von } from './Von'
 import { SearchButton } from './Search'
@@ -9,23 +10,10 @@ import { NewMenu } from './NewMenu'
 import { ToastHost } from './toast'
 import { ErrorBoundary } from './ErrorBoundary'
 
-let countsAt = 0
-let lastCounts: { inbox: number; von: number; controltower: number } | null = null
-/** Teller op Vandaag: mails die op antwoord wachten + open VON-voorstellen (alles wat jou nodig heeft staat in Vandaag). */
+/** Teller op Vandaag: mails die op antwoord wachten + open VON-voorstellen (uit dezelfde klaargezette lijst als Vandaag). */
 function useCounts() {
-  const [n, setN] = useState({ inbox: 0, von: 0, controltower: 0 })
-  const loc = useLocation()
-  useEffect(() => {
-    // één verzoek (RPC nav_counts, bewaard plan) in plaats van twee tellingen; hoogstens om de 20 s (niet bij elke klik)
-    if (Date.now() - countsAt < 20_000 && lastCounts) { setN(lastCounts); return }
-    countsAt = Date.now()
-    supabase.rpc('nav_counts').then(({ data }) => {
-      const d = (data ?? {}) as { inbox?: number; von?: number }
-      lastCounts = { inbox: d.inbox ?? 0, von: d.von ?? 0, controltower: (d.inbox ?? 0) + (d.von ?? 0) }
-      setN(lastCounts)
-    })
-  }, [loc.pathname])
-  return n
+  const nav = useToday().data?.nav
+  return { inbox: nav?.inbox ?? 0, von: nav?.von ?? 0, controltower: (nav?.inbox ?? 0) + (nav?.von ?? 0) }
 }
 
 const TAB_ICON: Record<string, string> = {
@@ -39,6 +27,7 @@ const TAB_ICON: Record<string, string> = {
 }
 
 export function Layout() {
+  useEffect(() => startToday(), [])
   const counts = useCounts()
   const [menu, setMenu] = useState(false)
   const menuRef = useRef<HTMLDivElement>(null)

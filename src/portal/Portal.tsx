@@ -1,3 +1,4 @@
+import { LangPicker } from './LangPicker'
 import { useEffect, useState } from 'react'
 import { supabase } from '../core/supabase'
 import logo from '../assets/vonstruct-logo.webp'
@@ -10,7 +11,7 @@ import { Documents } from './Documents'
 import { BrochureList } from './BrochureList'
 import { Jobs, MomentForm, type ViewAs } from './Jobs'
 import { downloadIcs } from '../core/ics'
-import { LANGS, asLang, storeLang, storedLang, tr, type Lang } from './i18n'
+import { asLang, storeLang, storedLang, tr, type Lang } from './i18n'
 
 export type PortalRole = 'klant' | 'partner' | 'onderaannemer'
 
@@ -254,12 +255,3 @@ function EmptyWork({ role, lang }: { role: PortalRole; lang: Lang }) {
 }
 
 /** Taalkeuze NL / EN / DE. */
-export function LangPicker({ lang, onPick, label }: { lang: Lang; onPick: (l: Lang) => void; label: string }) {
-  return (
-    <div className="lang-pick" role="group" aria-label={label}>
-      {LANGS.map((l) => (
-        <button key={l.id} type="button" className={l.id === lang ? 'on' : ''} aria-pressed={l.id === lang} onClick={() => onPick(l.id)}>{l.label}</button>
-      ))}
-    </div>
-  )
-}
