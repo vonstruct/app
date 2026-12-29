@@ -55,7 +55,7 @@ check(ms !== null && ms < MAX_MS, `Overzicht zichtbaar na ${ms} ms (grens ${MAX_
 // iets afvinken: de tegel Ophalen, eerste kaart
 await s.page.locator('.ozv-tile', { hasText: 'Ophalen' }).click()
 const doneBtn = s.page.locator('.ozv-list .ozv-btn', { hasText: /^Opgehaald$/ }).first()
-if (await doneBtn.count()) {
+if (await doneBtn.waitFor({ timeout: 4000 }).then(() => true, () => false)) {
   const before = await s.page.locator('.ozv-item').count()
   await doneBtn.click()
   await s.page.waitForTimeout(2500)
