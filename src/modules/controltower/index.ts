@@ -1,17 +1,17 @@
 import { createElement } from 'react'
 import type { AppModule } from '../../core/module'
 import { SETTINGS, Section } from '../../core/Section'
-import { ControlTower } from './ControlTower'
+import { Overzicht } from './Overzicht'
 import { lazyPage } from '../../core/lazy'
 
 const Mails = lazyPage(() => import('./Mails'), 'Mails')
 
 const controltower: AppModule = {
   id: 'controltower',
-  label: 'Vandaag',
+  label: 'Overzicht',
   path: '/overzicht',
   routes: [
-    { path: '/overzicht', element: createElement(ControlTower) },
+    { path: '/overzicht', element: createElement(Overzicht) },
     { path: '/mails', element: createElement(Section, { title: 'Instellingen', tabs: SETTINGS, children: createElement(Mails) }) },
   ],
 }

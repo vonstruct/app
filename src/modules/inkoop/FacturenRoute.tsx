@@ -7,6 +7,6 @@ import { PurchaseInvoices } from '../facturen/PurchaseInvoices'
 export function FacturenRoute() {
   const [params] = useSearchParams()
   return params.get('tab') === 'aankoop'
-    ? <Section title="Inkoop" tabs={INKOOP}><PurchaseInvoices /></Section>
+    ? <Section title="Bestellingen" tabs={INKOOP}><PurchaseInvoices /></Section>
     : <Section title="Projecten" tabs={PROJECTEN}><Invoices /></Section>
 }

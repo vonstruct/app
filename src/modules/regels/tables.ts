@@ -54,11 +54,11 @@ export const ruleTables: RuleTable[] = [
     table: 'project_requirements',
     title: 'Gegevens per fase',
     explanation:
-      'Welke gegevens vanaf welke fase ingevuld moeten zijn. Ontbreekt er iets bij een project dat in die fase of later zit, dan staat het in Vandaag en in het Verloop van het project, met een knop om het in te vullen. Fase: lead = Aanvraag, design = Ontwerp, quote = Offerte, signed = Voorbereiding, production = Productie, installation = Plaatsing. Gegeven: werf_gemeente, werf_adres (straat, postcode en gemeente van de werf), klant_adres (facturatieadres), klant_telefoon, klant_email, plaatsing_of_deadline (plaatsing, plaatsingsweek, start van de werken of deadline), plaatsingsdatum, deadline. Zet Actief uit om een regel niet meer te gebruiken.',
+      'Welke gegevens vanaf welke fase ingevuld moeten zijn. Ontbreekt er iets bij een project dat in die fase of later zit, dan staat het in Overzicht en in het Verloop van het project, met een knop om het in te vullen. Fase: lead = Aanvraag, design = Ontwerp, quote = Offerte, signed = Voorbereiding, production = Productie, installation = Plaatsing. Gegeven: werf_gemeente, werf_adres (straat, postcode en gemeente van de werf), klant_adres (facturatieadres), klant_telefoon, klant_email, plaatsing_of_deadline (plaatsing, plaatsingsweek, start van de werken of deadline), plaatsingsdatum, deadline. Zet Actief uit om een regel niet meer te gebruiken.',
     columns: [
       { key: 'stage', label: 'Vanaf fase', type: 'select', options: ['lead', 'design', 'quote', 'signed', 'production', 'installation'], width: 130 },
       { key: 'field', label: 'Gegeven', type: 'select', options: ['werf_gemeente', 'werf_adres', 'klant_adres', 'klant_telefoon', 'klant_email', 'plaatsing_of_deadline', 'plaatsingsdatum', 'deadline'], width: 190 },
-      { key: 'label', label: 'Zo staat het in Vandaag' },
+      { key: 'label', label: 'Zo staat het in Overzicht' },
       { key: 'sort', label: 'Volgorde', type: 'number', width: 90 },
       { key: 'active', label: 'Actief', type: 'bool', width: 70 },
     ],
@@ -214,7 +214,7 @@ export const ruleTables: RuleTable[] = [
     table: 'check_settings',
     title: 'Meldingen uit PaletteCAD',
     explanation:
-      'Soorten meldingen uit de stuklijst. Normaal aan = de melding staat nog in Controle, maar telt niet mee als opmerking (versie, project, Vandaag). Geldt voor alle projecten. Kan ook met de knop in Controle van een versie.',
+      'Soorten meldingen uit de stuklijst. Normaal aan = de melding staat nog in Controle, maar telt niet mee als opmerking (versie, project, Overzicht). Geldt voor alle projecten. Kan ook met de knop in Controle van een versie.',
     columns: [
       { key: 'label', label: 'Melding' },
       { key: 'normal', label: 'Normaal', type: 'bool', width: 80 },

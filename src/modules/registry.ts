@@ -9,7 +9,8 @@ import relaties from './relaties'
 import portaal from './portaal'
 import von from './von'
 import inkoop from './inkoop'
+import beheer from './beheer'
 
 /** Volgorde = volgorde in het menu. Een nieuwe module: map aanmaken + hier één regel toevoegen. */
-// Menu (7 nov 2026): Vandaag · Agenda · Projecten · Inkoop · Relaties. De rest via het menu onder je initialen (inMenu: false).
-export const modules: AppModule[] = [controltower, von, inbox, planning, projecten, inkoop, relaties, instellingen, regels, portaal]
+// Menu (29/12/2026): Overzicht · Bestellingen · Agenda, dan de lopende projecten, dan VON en Beheer (Layout.tsx). De rest via Beheer (inMenu: false).
+export const modules: AppModule[] = [controltower, inkoop, planning, projecten, von, beheer, relaties, inbox, instellingen, regels, portaal]

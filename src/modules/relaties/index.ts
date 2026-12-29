@@ -8,6 +8,7 @@ const relaties: AppModule = {
   id: 'relaties',
   label: 'Relaties',
   path: '/relaties',
+  inMenu: false,
   routes: [{ path: '/relaties', element: createElement(RelationsPage) }],
 }
 export default relaties

@@ -30,7 +30,7 @@ export function Settings() {
       <div className="panel">
         <h2>VON</h2>
         {agent && <p className="small">{agent.enabled ? '🟢 aan' : '⚪ uit'} · model {modelName(agent.model)} · max. {agent.max_runs_per_day} vragen per dag{cost != null ? ` · deze maand ± ${usd(cost)}` : ''}</p>}
-        <p className="small muted">De dagelijkse briefing staat uit (kosten); een briefing op vraag kan via Siri. Voorstellen van VON wachten op je goedkeuring in <Link to="/overzicht">Vandaag</Link>.</p>
+        <p className="small muted">De dagelijkse briefing staat uit (kosten); een briefing op vraag kan via Siri. Voorstellen van VON wachten op je goedkeuring in <Link to="/overzicht">Overzicht</Link>.</p>
         <VonSiri />
       </div>
       <div className="panel">

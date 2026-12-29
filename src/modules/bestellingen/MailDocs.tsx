@@ -33,7 +33,7 @@ export function OrdersPage() {
     return { data: count ?? 0, error: null }
   }, [tab])
   return (
-    <Section title="Inkoop" tabs={INKOOP}>
+    <Section title="Bestellingen" tabs={INKOOP}>
       {tab === 'orders' ? <>{n.data ? <p className="small"><Link to="/bestellingen?tab=mailbox">{n.data} {n.data === 1 ? 'document' : 'documenten'} uit je mailbox na te kijken →</Link></p> : null}<Orders /></> : <MailDocs />}
     </Section>
   )

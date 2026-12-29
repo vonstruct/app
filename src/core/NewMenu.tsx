@@ -105,7 +105,7 @@ function NewTodo({ project, projects, onClose }: { project?: string; projects: P
       const { error } = await supabase.from('tasks').insert({ text: what.trim(), project_code: proj || null, due_date: date || null, source: 'app', kind: 'buiten' })
       setBusy(false)
       if (error) return setErr(error.message)
-      toast('Taak bewaard: je ziet ze op Vandaag › Taken')
+      toast('Taak bewaard: je ziet ze op Overzicht')
       created('todo'); onClose(); return
     }
     // opdracht: verder in de opdracht-editor (wie, dagdeel, adres, bestanden …)
@@ -131,7 +131,7 @@ function NewTodo({ project, projects, onClose }: { project?: string; projects: P
           <div className="seg"><button type="button" className={when === 'tegen' ? 'on' : ''} onClick={() => setWhen('tegen')}>Tegen een datum</button><button type="button" className={when === 'dag' ? 'on' : ''} onClick={() => setWhen('dag')}>Op een vaste dag</button></div>
           <DateInput value={date} onChange={(e) => setDate(e.target.value)} />
         </div>
-        <p className="muted small">{isTask ? 'Wordt een taak op Vandaag › Taken. Afvinken als het gedaan is.' : 'Wordt een opdracht in de agenda' + (who === 'ander' ? ', en in het portaal van de onderaannemer of Vlinth, die bevestigt.' : '.') + ' Je kiest zo meteen het dagdeel en de details.'}</p>
+        <p className="muted small">{isTask ? 'Wordt een taak op Overzicht. Afvinken als het gedaan is.' : 'Wordt een opdracht in de agenda' + (who === 'ander' ? ', en in het portaal van de onderaannemer of Vlinth, die bevestigt.' : '.') + ' Je kiest zo meteen het dagdeel en de details.'}</p>
         {err && <p className="error">{err}</p>}
         <div className="survey-nav"><button type="button" onClick={onClose}>Annuleren</button><button className="primary" disabled={busy}>{isTask ? (busy ? 'Bewaren…' : 'Bewaren') : 'Verder'}</button></div>
       </form>

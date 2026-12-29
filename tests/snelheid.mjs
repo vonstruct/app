@@ -47,13 +47,15 @@ async function open(today) {
   const seen = async (sel, timeout = 8000) => page.waitForSelector(sel, { timeout }).then(() => Date.now() - t0, () => null)
   return { page, seen, calls, close: () => ctx.close() }
 }
-const TILES = '.vd5-tiles', AGENDA = '.vd5-side .vd-day', FAIL = 'text=Vandaag kon niet laden'
+const TILES = '.oz-list', AGENDA = '.oz-ev', FAIL = 'text=De lijst kon niet laden'
 
 let s = await open(() => ({ ms: 150, status: 200 }))
 let ms = await s.seen(TILES)
-check(ms !== null && ms < MAX_MS, `Vandaag zichtbaar na ${ms} ms (grens ${MAX_MS} ms)`)
-const taskBtn = s.page.locator('.vd5-list button[aria-label="Klaar"]').first()
-await s.page.locator('.vd5-tile', { hasText: 'Taken' }).click()
+check(ms !== null && ms < MAX_MS, `Overzicht zichtbaar na ${ms} ms (grens ${MAX_MS} ms)`)
+// een eigen taak afvinken: los in de lijst of in de regel "Taken"
+const bundle = s.page.locator('.oz-list > li', { has: s.page.locator('.oz-who', { hasText: /^Taken$/ }) }).locator('.oz-btn').first()
+if (await bundle.count()) await bundle.click()
+const taskBtn = s.page.locator('.oz-list .oz-btn', { hasText: /^Klaar$/ }).first()
 if (await taskBtn.count()) {
   await taskBtn.click()
   await s.page.waitForTimeout(2500)
@@ -71,7 +73,7 @@ check((await s.seen(TILES)) !== null, 'na één time-out lukt het vanzelf bij de
 await s.close()
 
 s = await open(() => ({ ms: 100, status: 500 }))
-check((await s.seen(FAIL)) !== null && (await s.page.locator(TILES).count()) === 0, 'blijft het mislukken: een melding, geen lege tegels')
+check((await s.seen(FAIL)) !== null && (await s.page.locator(TILES).count()) === 0, 'blijft het mislukken: een melding, geen lege lijst')
 await s.close()
 await b.close()
 console.log(fails.length ? `\n${fails.length} fout(en)` : '\nSnelheid in orde')

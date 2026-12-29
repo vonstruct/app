@@ -11,6 +11,7 @@ const projecten: AppModule = {
   id: 'projecten',
   label: 'Projecten',
   path: '/projecten',
+  inMenu: false,
   also: ['/facturen', '/cijfers'],
   routes: [
     { path: '/projecten', element: createElement(ProjectList) },

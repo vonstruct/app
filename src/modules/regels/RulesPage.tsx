@@ -1,3 +1,4 @@
+import { SECTIONS } from './sections'
 import { useSearchParams } from 'react-router'
 import { supabase } from '../../core/supabase'
 import { useQuery } from '../../core/useQuery'
@@ -10,7 +11,6 @@ import { PriceListUpload } from './PriceListUpload'
 import { PriceLists } from './PriceLists'
 import { PlateFamilies } from './PlateFamilies'
 
-const SECTIONS = ['Bestellen', 'Platen', 'Plaatoptimalisatie', 'Kanten', 'Lades', 'Productiekosten', 'Prijzen', 'Kasten', 'Offerte', 'Facturen', 'Oplevering', 'Nacalculatie', 'Brochure', 'Capaciteit', 'Productie', 'Meldingen', 'Berichten', 'Checklist']
 const REVIEW = 'Na te kijken'
 
 /**

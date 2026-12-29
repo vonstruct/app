@@ -81,7 +81,7 @@ export function Tasks({ project, limit, title = 'Mijn taken', showAdd = true, ki
     const ids = (props ?? []).map((p: { id: string }) => p.id)
     if (ids.length) {
       await supabase.from('tasks').update({ proposal_ids: [...(t.proposal_ids ?? []), ...ids] }).eq('id', t.id)
-      toast(`VON maakte ${ids.length} voorstel${ids.length > 1 ? 'len' : ''}: goedkeuren in Vandaag`)
+      toast(`VON maakte ${ids.length} voorstel${ids.length > 1 ? 'len' : ''}: goedkeuren in Overzicht`)
     } else setVonSaid((x) => ({ ...x, [t.id]: String((data as { answer?: string })?.answer ?? 'Geen voorstel.') }))
     load()
   }
@@ -124,7 +124,7 @@ export function Tasks({ project, limit, title = 'Mijn taken', showAdd = true, ki
                     {t.project_code && phones[t.project_code] && !t.done_at && <> · <a href={`tel:${phones[t.project_code].phone.replace(/[^+\d]/g, '')}`} title={`Bel ${phones[t.project_code].name ?? 'de klant'}`}>📞 {phones[t.project_code].name?.split(' ')[0] ?? 'bellen'}</a></>}
                     {t.link && !t.done_at && <> · <Link to={t.link}>openen →</Link></>}
                     {t.source === 'siri' && <span className="muted"> · 🎙</span>}
-                    {!t.done_at && !!t.proposal_ids?.length && <> · <Link to="/overzicht" className="chip gold">✨ voorstel klaar</Link></>}
+                    {!t.done_at && !!t.proposal_ids?.length && <> · <Link to="/overzicht?v=von" className="chip gold">✨ voorstel klaar</Link></>}
                     {vonBusy === t.id && <span className="muted"> · VON is bezig…</span>}
                   </span>
                   {vonSaid[t.id] && <span className="small tasks-von">VON: {vonSaid[t.id]}</span>}

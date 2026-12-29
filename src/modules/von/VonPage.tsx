@@ -439,7 +439,7 @@ export function VonPage() {
         <div>
           <div className="vd-date">{new Date().toLocaleDateString('nl-BE', { weekday: 'long', day: 'numeric', month: 'long' })}</div>
           <h1>VON: team en logboek</h1>
-          <p className="muted">Alles wat op jou wacht, staat ook in <Link to="/overzicht">Vandaag</Link>. Hier zie je wat VON en de agents deden (en maak je iets ongedaan), wat ze opvolgen, en stel je het team in.</p>
+          <p className="muted">Alles wat op jou wacht, staat ook in <Link to="/overzicht?v=von">Overzicht</Link>. Hier zie je wat VON en de agents deden (en maak je iets ongedaan), wat ze opvolgen, en stel je het team in.</p>
         </div>
       </header>
       <nav className="pd-tabs">
@@ -553,7 +553,7 @@ function AgentLearned({ agentId }: { agentId: string }) {
       <button className="link small" onClick={() => setOpen((x) => !x)}>Geleerd ({nOn}){auto.some((x) => x.mode === 'zelf') ? ` · doet ${auto.filter((x) => x.mode === 'zelf').length} soort(en) zelf` : ''} {open ? '▴' : '▾'}</button>
       {open && (
         <div className="small">
-          {lessons.length === 0 && <p className="muted">Nog niets aangeleerd. Gebruik "Aanleren" bij een voorstel of bij "Wat de agents deden" op Vandaag.</p>}
+          {lessons.length === 0 && <p className="muted">Nog niets aangeleerd. Gebruik "Aanleren" bij een voorstel of bij "Wat de agents deden".</p>}
           {lessons.map((l) => (
             <div key={l.id} className={'team-lesson' + (l.active ? '' : ' off')}>
               <textarea rows={2} value={edit[l.id] ?? l.lesson} onChange={(e) => setEdit({ ...edit, [l.id]: e.target.value })} />

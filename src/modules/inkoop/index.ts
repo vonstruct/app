@@ -11,7 +11,7 @@ const FacturenRoute = lazyPage(() => import('./FacturenRoute'), 'FacturenRoute')
  */
 const inkoop: AppModule = {
   id: 'inkoop',
-  label: 'Inkoop',
+  label: 'Bestellingen',
   path: '/bestellingen',
   also: ['/facturen?tab=aankoop'],
   routes: [

@@ -1,8 +1,8 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router'
 import { modules } from '../modules/registry'
-import { supabase } from './supabase'
 import { startToday, useToday } from './today'
+import { openPoints, useActiveProjects } from './activeProjects'
 import logo from '../assets/vonstruct-logo.webp'
 import { Von } from './Von'
 import { SearchButton } from './Search'
@@ -10,89 +10,106 @@ import { NewMenu } from './NewMenu'
 import { ToastHost } from './toast'
 import { ErrorBoundary } from './ErrorBoundary'
 
-/** Teller op Vandaag: mails die op antwoord wachten + open VON-voorstellen (uit dezelfde klaargezette lijst als Vandaag). */
-function useCounts() {
-  const nav = useToday().data?.nav
-  return { inbox: nav?.inbox ?? 0, von: nav?.von ?? 0, controltower: (nav?.inbox ?? 0) + (nav?.von ?? 0) }
+/** Breed scherm = vast menu links; gsm = kopbalk + tabbalk onderaan (maar één van beide, anders bestaan Zoeken en + Nieuw dubbel). */
+function useWide() {
+  const [wide, setWide] = useState(() => window.matchMedia('(min-width: 861px)').matches)
+  useEffect(() => {
+    const m = window.matchMedia('(min-width: 861px)'), on = () => setWide(m.matches)
+    m.addEventListener('change', on)
+    return () => m.removeEventListener('change', on)
+  }, [])
+  return wide
 }
+type Item = { prio: number; kind: string; category: string; project_code: string | null }
 
 const TAB_ICON: Record<string, string> = {
-  overzicht: 'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.4 1.4M17.6 17.6 19 19M5 19l1.4-1.4M17.6 6.4 19 5',
+  controltower: 'M4 5h16M4 5v14h16V5M4 10h16M10 10v9M15 10v9',
+  inkoop: 'M3 4h2.5l2.2 10.2a1.5 1.5 0 0 0 1.5 1.2h8.6a1.5 1.5 0 0 0 1.5-1.2L21 7H6.2M10 20a1 1 0 1 0 0-2 1 1 0 0 0 0 2zM18 20a1 1 0 1 0 0-2 1 1 0 0 0 0 2z',
+  planning: 'M4 6.5A1.5 1.5 0 0 1 5.5 5h13A1.5 1.5 0 0 1 20 6.5v12a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 18.5zM4 10h16M8.5 3v4M15.5 3v4',
   von: 'M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M18 6l-2.5 2.5M8.5 15.5 6 18',
-  inbox: 'M3 6.5A1.5 1.5 0 0 1 4.5 5h15A1.5 1.5 0 0 1 21 6.5v11a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5zM3.5 6l8.5 7 8.5-7',
-  agenda: 'M4 6.5A1.5 1.5 0 0 1 5.5 5h13A1.5 1.5 0 0 1 20 6.5v12a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 18.5zM4 10h16M8.5 3v4M15.5 3v4',
-  projecten: 'M3 7.5 12 3l9 4.5v9L12 21l-9-4.5zM3 7.5l9 4.5 9-4.5M12 12v9',
-  bestellingen: 'M3 4h2.5l2.2 10.2a1.5 1.5 0 0 0 1.5 1.2h8.6a1.5 1.5 0 0 0 1.5-1.2L21 7H6.2M10 20a1 1 0 1 0 0-2 1 1 0 0 0 0 2zM18 20a1 1 0 1 0 0-2 1 1 0 0 0 0 2z',
-  relaties: 'M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 20c1-3 3.5-4.5 6.5-4.5s5.5 1.5 6.5 4.5M16 4.5a3.5 3.5 0 0 1 0 6.5M18 15.5c1.7.6 2.9 2 3.5 4.5',
 }
+const Badge = ({ n }: { n: number }) => (n > 0 ? <span className="side-badge">{n}</span> : null)
+/** Adressen die onder Beheer vallen (het menu-item licht dan op). */
+const BEHEER = ['/beheer', '/relaties', '/facturen', '/cijfers', '/instellingen', '/regels', '/mails', '/inbox', '/portaal']
 
+/**
+ * Kader van de app (29/12/2026, voorstel "nieuwe flow"): links een vast menu met Overzicht · Bestellingen · Agenda, daaronder de lopende
+ * projecten (goud = aantal punten waarvoor jij aan zet bent), onderaan VON en Beheer. Op de gsm: kopbalk + vier tabs onderaan.
+ */
 export function Layout() {
   useEffect(() => startToday(), [])
-  const counts = useCounts()
-  const [menu, setMenu] = useState(false)
-  const menuRef = useRef<HTMLDivElement>(null)
+  const wide = useWide()
   const loc = useLocation()
-  useEffect(() => { setMenu(false) }, [loc.pathname])
-  useEffect(() => {
-    if (!menu) return
-    const close = (e: MouseEvent) => { if (!menuRef.current?.contains(e.target as Node)) setMenu(false) }
-    document.addEventListener('mousedown', close)
-    return () => document.removeEventListener('mousedown', close)
-  }, [menu])
+  const today = useToday<Item>().data
+  const projects = useActiveProjects().data
+  const orders = (today?.items ?? []).filter((f) => (f.kind === 'bestelling' || f.kind === 'levertijd') && f.prio < 3).length
+  const count: Record<string, number> = { inkoop: orders, von: (today?.items ?? []).filter((f) => f.kind === 'von_voorstel').length }
   const items = modules.filter((m) => m.inMenu !== false)
-  // menu-item licht ook op voor zijn andere adressen (Agenda: opdrachten, capaciteit; Inkoop: aankoopfacturen; Projecten: verkoopfacturen)
+  // menu-item licht ook op voor zijn andere adressen (Agenda: opdrachten, capaciteit; Bestellingen: aankoopfacturen)
   const curTab = new URLSearchParams(loc.search).get('tab')
-  const alsoOn = (m: (typeof modules)[number]) => (m.also ?? []).some((a) => {
+  const isOn = (m: (typeof modules)[number]) => loc.pathname === m.path || (m.also ?? []).some((a) => {
     const [path, q] = a.split('?')
-    const tab = new URLSearchParams(q ?? '').get('tab')
-    return loc.pathname === path && (tab ?? null) === (curTab ?? null)
+    return loc.pathname === path && (new URLSearchParams(q ?? '').get('tab') ?? null) === (curTab ?? null)
   })
-  const tabKey = (path: string) => path.replace(/^\//, '').split('/')[0]
+  const here = decodeURIComponent(loc.pathname.match(/^\/projecten\/([^/]+)/)?.[1] ?? '')
+  const beheerOn = BEHEER.includes(loc.pathname) && !items.some(isOn)
+  const vraag = <button className="side-ask" onClick={() => window.dispatchEvent(new Event('von-open'))}>Vraag</button>
 
+  const page = (
+    <main>
+      <ErrorBoundary key={loc.pathname}>
+        <Outlet />
+      </ErrorBoundary>
+    </main>
+  )
+  const extra = <>{loc.pathname !== '/von' && <Von />}<ToastHost /></>
+
+  if (wide) return (
+    <div className="shell wide">
+      <aside className="side">
+        <Link to="/overzicht" className="side-logo" aria-label="Overzicht"><img src={logo} alt="Vonstruct" /></Link>
+        <div className="side-tools"><SearchButton /><NewMenu /></div>
+        <nav aria-label="Menu">
+          {items.map((m) => <NavLink key={m.id} to={m.path} className={isOn(m) ? 'side-a on' : 'side-a'}><span>{m.label}</span><Badge n={count[m.id] ?? 0} /></NavLink>)}
+        </nav>
+        <nav aria-label="Projecten" className="side-projects">
+          <Link to="/projecten" className={'side-h' + (loc.pathname === '/projecten' ? ' on' : '')}>Projecten</Link>
+          {(projects ?? []).map((p) => (
+            <Link key={p.project_id} to={`/projecten/${encodeURIComponent(p.project_code)}`} className={here === p.project_code ? 'side-a on' : 'side-a'} title={`${p.project_code}${p.title ? ' · ' + p.title : ''}`}>
+              <span>{p.client_name ?? p.title ?? p.project_code}</span><Badge n={openPoints(today?.items, p.project_code)} />
+            </Link>
+          ))}
+        </nav>
+        <nav aria-label="VON en beheer" className="side-foot">
+          <div className="side-von"><Link to="/von" className={loc.pathname === '/von' ? 'side-a on' : 'side-a'}><span>VON</span><Badge n={count.von} /></Link>{loc.pathname !== '/von' && vraag}</div>
+          <Link to="/beheer" className={beheerOn ? 'side-a on' : 'side-a'}><span>Beheer</span></Link>
+        </nav>
+      </aside>
+      <div className="shell-main">{page}</div>
+      {extra}
+    </div>
+  )
+
+  const tabs = [...items, ...modules.filter((m) => m.id === 'von')]
   return (
     <div className="shell">
       <header className="topbar">
-        <Link to="/overzicht" className="topbar-home" aria-label="Vandaag"><img className="topbar-logo" src={logo} alt="Vonstruct" /></Link>
-        <nav className="topbar-nav">
-          {items.map((m) => (
-            <NavLink key={m.id} to={m.path} className={({ isActive }) => (isActive || alsoOn(m) ? 'nav active' : 'nav')}>
-              {m.label}{(counts as Record<string, number>)[m.id] > 0 && <span className="nav-badge">{(counts as Record<string, number>)[m.id]}</span>}
-            </NavLink>
-          ))}
-        </nav>
+        <Link to="/overzicht" className="topbar-home" aria-label="Overzicht"><img className="topbar-logo" src={logo} alt="Vonstruct" /></Link>
         <NewMenu />
         <SearchButton />
-        <button className="tb-von" onClick={() => window.dispatchEvent(new Event('von-open'))} title="Vraag VON (zijpaneel)" aria-label="Vraag VON"><span className="tb-von-mark">V</span><span className="tb-von-label">Vraag VON</span></button>
-        <div className="tb-me" ref={menuRef}>
-          <button className="tb-avatar" onClick={() => setMenu((x) => !x)} aria-haspopup="menu" aria-expanded={menu} title="Menu">OV</button>
-          {menu && (
-            <div className="tb-menu" role="menu">
-              <div className="tb-menu-head"><b>Olivier Van Dyck</b><span>info@vonstruct.com</span><span className="tb-version">Versie {__BUILD__}</span></div>
-              <Link to="/instellingen" role="menuitem">Instellingen en rekenregels</Link>
-              <Link to="/von?tab=gedaan" role="menuitem">VON: team en logboek</Link>
-              <Link to="/inbox" role="menuitem">Alle mails</Link>
-              <button role="menuitem" className="tb-reload" onClick={() => window.location.reload()}>App vernieuwen</button>
-              <button role="menuitem" onClick={() => supabase.auth.signOut()}>Afmelden</button>
-            </div>
-          )}
-        </div>
+        <Link to="/beheer" className="tb-avatar" aria-label="Beheer" title="Beheer">OV</Link>
       </header>
-      <main>
-        <ErrorBoundary key={loc.pathname}>
-          <Outlet />
-        </ErrorBoundary>
-      </main>
+      {page}
       <nav className="tabbar" aria-label="Menu">
-        {items.slice(0, 5).map((m) => (
-          <NavLink key={m.id} to={m.path} className={({ isActive }) => (isActive || alsoOn(m) ? 'on' : '')}>
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={TAB_ICON[tabKey(m.path)] ?? TAB_ICON.projecten} /></svg>
+        {tabs.map((m) => (
+          <NavLink key={m.id} to={m.path} className={isOn(m) || (m.id === 'controltower' && !!here) ? 'on' : ''}>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={TAB_ICON[m.id]} /></svg>
             <span>{m.label}</span>
-            {(counts as Record<string, number>)[m.id] > 0 && <span className="tab-badge">{(counts as Record<string, number>)[m.id]}</span>}
+            {(count[m.id] ?? 0) > 0 && <span className="tab-badge">{count[m.id]}</span>}
           </NavLink>
         ))}
       </nav>
-      {loc.pathname !== '/von' && <Von />}
-      <ToastHost />
+      {extra}
     </div>
   )
 }

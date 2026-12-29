@@ -3,7 +3,7 @@ import { Link, useLocation } from 'react-router'
 
 /**
  * Een menu-onderdeel met tabs. Elke tab is een eigen adres, zodat links en terugknop werken.
- * Menu met vijf vaste plaatsen (7 nov 2026): Vandaag · Agenda · Projecten · Inkoop · Relaties. Elk ding heeft één thuis.
+ * Menu sinds 29/12/2026: Overzicht · Bestellingen · Agenda · de lopende projecten · VON · Beheer (Layout.tsx). Elk ding heeft één thuis.
  */
 export type Tab = { to: string; label: string }
 export const AGENDA: Tab[] = [

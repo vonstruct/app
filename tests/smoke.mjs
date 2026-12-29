@@ -8,6 +8,7 @@ const { chromium } = require('playwright')
 
 const BASE = process.env.BASE ?? 'http://localhost:4173/'
 const ROUTES = [
+  '#/beheer', '#/overzicht?v=von',
   '#/overzicht', '#/von', '#/von?tab=gedaan', '#/von?tab=team', '#/inbox', '#/agenda', '#/opdrachten', '#/capaciteit', '#/taken',
   '#/bestellingen', '#/bestellingen?tab=mailbox', '#/facturen', '#/facturen?tab=aankoop',
   '#/projecten', '#/projecten/209901', '#/projecten/209901?tab=ontwerp', '#/projecten/209901?tab=geld', '#/projecten/209901?tab=uitvoering',
@@ -55,7 +56,7 @@ function mock(role) {
 
 const b = await chromium.launch(process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {})
 const fails = []
-for (const [label, size, routes, role] of [['computer', { width: 1280, height: 800 }, ROUTES, 'beheerder'], ['gsm', { width: 390, height: 844 }, ['#/overzicht', '#/projecten/209901', '#/agenda', '#/bestellingen'], 'beheerder'], ['portaal klant', { width: 390, height: 844 }, [''], 'klant']]) {
+for (const [label, size, routes, role] of [['computer', { width: 1280, height: 800 }, ROUTES, 'beheerder'], ['gsm', { width: 390, height: 844 }, ['#/overzicht', '#/beheer', '#/von', '#/projecten/209901', '#/agenda', '#/bestellingen'], 'beheerder'], ['portaal klant', { width: 390, height: 844 }, [''], 'klant']]) {
   const ctx = await b.newContext({ viewport: size, locale: 'nl-BE', timezoneId: 'Europe/Brussels' })
   await ctx.route(/^https?:\/\/(?!localhost|127\.0\.0\.1|ovogwibcneioclpzhyqf\.supabase\.co)/, (r) => r.abort())
   const { exp, token } = jwt()
