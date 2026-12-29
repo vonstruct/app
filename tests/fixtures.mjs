@@ -155,7 +155,7 @@ const tables = {
   app_partner_orders: [
     { project_code: '209903', partner: 'Zaagatelier Voorbeeld', id: 'po1', status: 'doorgegeven', sent_at: iso(-2), pickup_date: day(5), pickup_default: false, pickup_slot: 'voormiddag', pickup_answer: null, ready_at: null, picked_up_at: null, n_open: 0, n_ordered: 1, n_in: 1, send_by: day(-3), late: false },
   ],
-  order_lines: [
+  project_bought: [{ id: 1, description: 'Kraan Voorbeeld', order_id: 'o3', project_code: '209901', active: true }], order_lines: [
     { id: 'l1', category: 'Platen', description: 'Wit melamine 18 mm 2800x2070', article_no: 'WM18', qty: 6, unit: 'plaat', total: 180 },
     { id: 'l2', category: 'Platen', description: 'Eiken fineer MDF 19 mm', article_no: 'EF19', qty: 4, unit: 'plaat', total: 120 },
     { id: 'l3', category: 'Platen', description: 'Wit melamine 8 mm', article_no: 'WM8', qty: 2, unit: 'plaat', total: 21 },

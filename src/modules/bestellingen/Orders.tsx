@@ -10,7 +10,7 @@ import { Icon } from '../../core/icons'
 import { Card, Drawer, Help, Tiles } from '../../core/kit'
 import { dateText, PointLines, usePointActions, usePoints } from '../punten/points'
 import { bundle, firstTile, how, isLate, newsTitle, orderTiles, partnerStatus, statusOf, today, whatOf, type AnyCard, type OrderCard, type Rubriek } from './groups'
-import { useOrders, type Delivery, type Order } from './store'
+import { reloadOrders, useOrders, type Delivery, type Order } from './store'
 
 /**
  * Bestellingen (29/12/2026): één kaart per leverancier; aantikken opent het paneel rechts met wat er nieuw is (mails, documenten, voorstellen),
@@ -47,6 +47,7 @@ export function Orders({ project, start }: { project: string; start?: Rubriek })
         <button onClick={() => setAdding(true)}><Icon n="plus" />Eigen bestelling</button>
         <Help>De bestellijst komt uit de kosten van de laatste ontwerpversie. Bijwerken past enkel aan wat nog niet besteld is.</Help>
       </div>
+      <BoughtLines project={project} />
       {adding && <Drawer title="Eigen bestelling" icon="cart" tone="bestellen" onClose={() => setAdding(false)}><NewOrder project={project} onDone={() => { setAdding(false); s.reload() }} /></Drawer>}
     </div>
   )
@@ -202,10 +203,20 @@ ${lines.map((l) => `<tr><td class="n">${esc(qtyTxt(l))}</td><td>${esc(l.article_
 
 /** Na "Besteld": hoe komt het binnen, wie haalt op, bestelnummer en (als je het weet) wanneer het klaar is of geleverd wordt. */
 function OrderedForm({ o, onSave, onCancel }: { o: Order; onSave: (p: Partial<Order>) => void; onCancel: () => void }) {
+  // de tekening kent het merk, gekocht wordt soms bij een andere winkel: dan hoort dit bij die bestelling
+  const [via, setVia] = useState<string>('hier')
+  const placed = usePlaced(o)
+  const other = async () => { if (await markBought(o.id, via === 'heb' ? null : via)) onCancel() }
   const [f, setF] = useState({ delivery: how(o), pickup_by: o.pickup_by ?? '', reference: o.reference ?? '', expected_at: o.expected_at ?? '' })
   return (
-    <form className="inko-form" onSubmit={(e) => { e.preventDefault(); onSave({ delivery: f.delivery, pickup_by: f.delivery === 'onderaannemer' ? (f.pickup_by.trim() || null) : null, reference: f.reference.trim() || null, expected_at: f.expected_at || null }) }}>
+    <form className="inko-form" onSubmit={(e) => { e.preventDefault(); if (via !== 'hier') { other(); return } onSave({ delivery: f.delivery, pickup_by: f.delivery === 'onderaannemer' ? (f.pickup_by.trim() || null) : null, reference: f.reference.trim() || null, expected_at: f.expected_at || null }) }}>
       <div className="inko-form-how">
+        <span className="lbl">Waar gekocht?</span>
+        <div className="seg inko-how" role="radiogroup" aria-label="Waar gekocht?">
+          {[{ id: 'hier', label: /^\(?(onbekend|producent)\)?$/i.test(o.supplier) ? 'Nieuwe bestelling' : o.supplier }, ...placed, { id: 'heb', label: 'Heb ik al' }].map((x) => <button type="button" key={x.id} role="radio" aria-checked={via === x.id} className={via === x.id ? 'on' : ''} onClick={() => setVia(x.id)}>{x.label}</button>)}
+        </div>
+      </div>
+      {via === 'hier' && <><div className="inko-form-how">
         <span className="lbl">Hoe komt het binnen?</span>
         <DeliveryPick value={f.delivery} onPick={(v) => setF({ ...f, delivery: v })} />
       </div>
@@ -213,14 +224,37 @@ function OrderedForm({ o, onSave, onCancel }: { o: Order; onSave: (p: Partial<Or
         {f.delivery === 'onderaannemer' && <label>Welke onderaannemer<SubInput value={f.pickup_by} onChange={(v) => setF({ ...f, pickup_by: v })} /></label>}
         <label>Bestelnummer<input value={f.reference} onChange={(e) => setF({ ...f, reference: e.target.value })} placeholder="als je het hebt" /></label>
         <label>{f.delivery === 'levering' ? 'Levering verwacht op' : 'Klaar om op te halen op'}<DateInput value={f.expected_at} onChange={(e) => setF({ ...f, expected_at: e.target.value })} /></label>
-      </div>
+      </div></>}
       <div className="inko-form-acts">
-        <button type="submit" className="primary">Bewaren als besteld</button>
+        <button type="submit" className="primary">{via === 'hier' ? 'Bewaren als besteld' : 'Bewaren'}</button>
         <button type="button" onClick={onCancel}>Annuleren</button>
       </div>
     </form>
   )
 }
+/** De bestellingen van hetzelfde project die al geplaatst zijn (waar dit artikel ook bij kan zitten). */
+function usePlaced(o: Order) {
+  const s = useOrders()
+  const l = (s.orders ?? []).filter((x) => x.project_code === o.project_code && x.id !== o.id && ['besteld', 'bevestigd', 'geleverd'].includes(x.status))
+  return l.map((x) => ({ id: x.id, label: l.filter((y) => y.supplier === x.supplier).length > 1 && x.reference ? `${x.supplier} ${x.reference.split('/').pop()}` : x.supplier }))
+}
+async function markBought(order: string, via: string | null, line?: string) {
+  const { error } = await supabase.rpc('order_mark_bought', { p_order: order, p_via: via, p_line: line ?? null })
+  if (error) toast(error.message, 'err'); else { toast('Bewaard: komt niet meer bij Te bestellen'); reloadOrders() }
+  return !error
+}
+type Bought = { id: number; description: string | null; order_id: string | null }
+/** Artikels uit de tekening die bij deze bestelling zitten (order), of die je al had (project). Vanzelf herkend in de mails, of zelf gekozen. */
+function BoughtLines({ order, project }: { order?: string; project?: string }) {
+  const q = useQuery<Bought[]>(() => { const r = supabase.from('project_bought').select('id,description,order_id').eq('active', true); return (order ? r.eq('order_id', order) : r.eq('project_code', project!).is('order_id', null)).order('description') }, [order, project])
+  const undo = async (b: Bought) => {
+    const { error } = await supabase.rpc('project_bought_undo', { p_id: b.id })
+    if (error) toast(error.message, 'err'); else { toast('Staat weer bij Te bestellen'); q.reload(); reloadOrders() }
+  }
+  if (!q.data?.length) return null
+  return <section className="op-bought"><h4>{order ? 'Uit je tekening' : 'Heb ik al'}</h4><ul>{q.data.map((b) => <li key={b.id}><Icon n="check" w={2.4} /><span>{b.description}</span><button className="link small" onClick={() => undo(b)}>toch bestellen</button></li>)}</ul></section>
+}
+
 function DeliveryPick({ value, onPick }: { value: Delivery; onPick: (v: Delivery) => void }) {
   return (
     <div className="seg inko-how" role="radiogroup" aria-label="Hoe komt het binnen?">
@@ -240,7 +274,8 @@ function SubInput({ value, onChange, onBlur }: { value: string; onChange: (v: st
 function OrderDetail({ o, onSave, onStatus }: { o: Order; onSave: (p: Partial<Order>) => void; onStatus: (s: string) => void }) {
   const lines = useQuery<Line[]>(() => supabase.from('order_lines').select('id,category,description,article_no,qty,unit,total').eq('order_id', o.id).eq('active', true).order('category'), [o.id])
   // artikel dat je liggen hebt: op voorraad zetten → telt mee in de kost, de open bestellijsten worden vanzelf bijgewerkt
-  const canStock = o.status === 'te bestellen' && !o.manual
+  const canStock = o.status === 'te bestellen'
+  const placed = usePlaced(o)
   const toStock = async (l: Line) => {
     const { error } = await supabase.rpc('stock_set', { p_article_no: l.article_no ?? '', p_description: l.description ?? '', p_supplier: o.supplier, p_active: true })
     toast(error ? 'Niet gelukt: ' + error.message : `${l.description}: op voorraad. Telt mee in de kost, komt niet meer op een bestellijst (terugzetten: Rekenregels → Prijzen → Op voorraad).`, error ? 'err' : 'ok')
@@ -284,11 +319,14 @@ function OrderDetail({ o, onSave, onStatus }: { o: Order; onSave: (p: Partial<Or
             {list.map((l) => (
               <tr key={l.id}><td className="num">{qtyTxt(l)}</td><td>{l.description}</td><td className="muted hide-sm">{l.article_no}</td><td className="muted hide-sm">{l.category}</td>
                 <td className="num">{fmtEur(l.total)}</td>
-                {canStock && <td><button className="link small" title="Heb ik liggen: telt mee in de kost, niet meer bestellen (ook in volgende projecten)" onClick={() => toStock(l)}>op voorraad</button></td>}</tr>
+                {canStock && <td><select className="op-pick" aria-label={`${l.description}: al gekocht?`} value="" onChange={(e) => { const v = e.target.value; if (v === 'stock') toStock(l); else if (v) markBought(o.id, v === 'heb' ? null : v, l.id).then((ok) => { if (ok) lines.reload() }) }}>
+                  <option value="">Al gekocht?</option>{placed.map((x) => <option key={x.id} value={x.id}>bij {x.label}</option>)}<option value="heb">heb ik al</option><option value="stock">altijd op voorraad</option>
+                </select></td>}</tr>
             ))}
           </tbody>
         </table>
       ) : <p className="small">{o.note ? o.note.replace(/^Uit mail:\s*/, '') : 'Geen artikellijst: een eigen bestelling. Zet wat het is bij Notitie.'}</p>}
+      <BoughtLines order={o.id} />
       <OrderMails orderId={o.id} />
       <h4 className="inko-detail-sub">Bestelling</h4>
       <div className="seg">
