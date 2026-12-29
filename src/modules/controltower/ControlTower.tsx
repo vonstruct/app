@@ -10,6 +10,8 @@ export type Flag = {
   prio: 1 | 2 | 3; kind: string; project_code: string | null; last_version: number | null; ref: string | null; title: string; detail: string | null; since: string | null
   category: string; kind_label: string; due_date: string | null; due_reason: string | null; context: string | null; reason: string | null; agent: string | null
   proposal_kind: string | null; proposal_title: string | null; proposal_summary: string | null; plan: string | null; link: string | null; client_name: string | null
+  /** oudere mails met hetzelfde onderwerp: enkel de laatste telt, afhandelen geldt voor allemaal (usePoints) */
+  older?: string[]
 }
 
 

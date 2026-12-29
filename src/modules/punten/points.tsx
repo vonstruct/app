@@ -30,6 +30,19 @@ const setHidden = (f: (s: Set<string>) => Set<string>) => { hidden = f(hidden); 
 const hide = (ks: string[]) => setHidden((s) => new Set([...s, ...ks]))
 const unhide = (k: string) => setHidden((s) => { const n = new Set(s); n.delete(k); return n })
 
+/** Olivier 29/12/2026: "ik moet alleen maar de laatste status kennen". Zelfde afzender en onderwerp (ook in twee mailboxen) = enkel de nieuwste mail. */
+function latest(list: Flag[]): Flag[] {
+  const by = new Map<string, Flag>(), out: Flag[] = []
+  for (const f of [...list].sort((a, b) => (b.since ?? '').localeCompare(a.since ?? ''))) {
+    if (f.kind !== 'mail_antwoord' || !f.ref) continue
+    const k = f.title.toLowerCase().replace(/\b(re|fw|fwd|antw|tr):\s*/g, '').trim(), top = by.get(k)
+    if (top) { top.older!.push(f.ref); top.project_code ??= f.project_code; top.client_name ??= f.client_name } else by.set(k, { ...f, older: [] })
+  }
+  const keep = new Map([...by.values()].map((f) => [f.ref, f]))
+  for (const f of list) { if (f.kind !== 'mail_antwoord' || !f.ref) out.push(f); else if (keep.has(f.ref)) out.push(keep.get(f.ref)!) }
+  return out
+}
+
 type OpenTask = { id: string; text: string; project_code: string | null; due_date: string | null; category: string | null }
 export function usePoints() {
   const today = useToday<Flag>()
@@ -47,7 +60,7 @@ export function usePoints() {
       prio: t.due_date && t.due_date <= iso ? 1 : 2, kind: 'taak_buiten', category: t.category ?? '', ref: t.id, title: t.text, project_code: t.project_code, due_date: t.due_date, link: '/taken',
       client_name: null, detail: null, due_reason: null,
     }) as unknown as Flag)
-    return [...(today.data?.items ?? []), ...own].filter((f) => f.prio < 3 && !now.has(keyOf(f)))
+    return latest([...(today.data?.items ?? []), ...own].filter((f) => f.prio < 3 && !now.has(keyOf(f))))
   }, [today.data, tasks.data, now, iso])
   return { flags, ready: !!today.data, error: today.data ? null : today.error, reload: () => { today.reload(); tasks.reload() } }
 }
@@ -86,15 +99,17 @@ export function usePointActions() {
   const act = async (f: Flag, text: string, run: () => PromiseLike<{ error: { message: string } | null }>, revert: () => PromiseLike<unknown>) => {
     const k = keyOf(f), { error } = await run()
     if (error) { show('Niet bewaard: ' + error.message); return }
-    hide([k]); show(text, async () => { await revert(); unhide(k) })
+    const ks = [k, ...(f.older ?? []).map((r) => 'mail_antwoord:' + r)]
+    hide(ks); show(text, async () => { await revert(); ks.forEach(unhide) })
   }
   const later = (f: Flag) => {
     const until = new Date(); until.setDate(until.getDate() + 1); until.setHours(6, 0, 0, 0)
-    return act(f, 'Verborgen tot morgen', () => supabase.from('ct_snooze').upsert({ key: keyOf(f), until: until.toISOString() }), () => supabase.from('ct_snooze').delete().eq('key', keyOf(f)))
+    const keys = [keyOf(f), ...(f.older ?? []).map((r) => 'mail_antwoord:' + r)]
+    return act(f, 'Verborgen tot morgen', () => supabase.from('ct_snooze').upsert(keys.map((key) => ({ key, until: until.toISOString() }))), () => supabase.from('ct_snooze').delete().in('key', keys))
   }
   const now = () => new Date().toISOString()
   const done = (f: Flag) => (f.kind === 'mail_antwoord'
-    ? act(f, 'Geen antwoord nodig', () => supabase.from('mail_messages').update({ dismissed_at: now() }).eq('id', f.ref!), () => supabase.from('mail_messages').update({ dismissed_at: null }).eq('id', f.ref!))
+    ? act(f, 'Geen antwoord nodig', () => supabase.from('mail_messages').update({ dismissed_at: now() }).in('id', [f.ref!, ...(f.older ?? [])]), () => supabase.from('mail_messages').update({ dismissed_at: null }).in('id', [f.ref!, ...(f.older ?? [])]))
     : act(f, 'Afgevinkt', () => supabase.from('tasks').update({ done_at: now() }).eq('id', f.ref!), () => supabase.from('tasks').update({ done_at: null }).eq('id', f.ref!)))
   const collected = (f: Flag) => act(f, `Opgehaald: ${f.title}`, () => supabase.from('pickups').update({ done_at: now(), done_by: 'Olivier' }).eq('id', f.ref!), () => supabase.from('pickups').update({ done_at: null, done_by: null }).eq('id', f.ref!))
   const approve = async (l: Flag[], text: (ok: number) => string) => {

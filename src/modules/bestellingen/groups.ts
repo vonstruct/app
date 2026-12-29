@@ -71,8 +71,9 @@ export function bundle(orders: Order[], partners: PartnerOrder[], flags: Flag[],
   const mine = <T extends { project_code: string | null }>(l: T[]) => (opts.project ? l.filter((x) => x.project_code === opts.project) : l)
   const groups = new Map<string, OrderCard>()
   for (const o of mine(orders)) {
-    if (o.via_partner) continue
     const rub = rubOf(o)
+    // via de partner: hoort bij zijn productie; tenzij die nog niet doorgegeven is en jij het zelf al bestelde
+    if (o.via_partner && (rub === 'bestellen' || partners.some((p) => p.project_code === o.project_code && p.status === 'doorgegeven'))) continue
     if (rub === 'binnen' && !opts.old && (gone(o) || (o.delivered_at ?? '') < since())) continue
     const key = UNKNOWN.test(o.supplier.trim()) ? '?' : supplierKey(o.supplier)
     const hit = [...groups.values()].find((g) => g.project === o.project_code && g.rub === rub && (g.id.split('|')[2] === key || (key !== '?' && same(g.id.split('|')[2], key))))
