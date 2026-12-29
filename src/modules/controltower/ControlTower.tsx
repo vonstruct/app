@@ -16,24 +16,23 @@ export type Flag = {
 /** Waar je het punt oplost, en wat er op de knop staat. Nieuwe soort = één case. */
 export const actionFor = (f: Flag): { to: string; label: string } => {
   const proj = f.project_code ? `/projecten/${encodeURIComponent(f.project_code)}` : '/projecten'
-  const ver = f.last_version ? `${proj}/v/${f.last_version}` : proj
   switch (f.kind) {
     case 'taak': return { to: f.link ?? proj, label: 'Openen' }
-    case 'inkoop_docs': return { to: '/bestellingen?tab=mailbox', label: 'Nakijken' }
-    case 'ophalen': return { to: '/overzicht?v=ophalen', label: 'Openen' }
+    case 'inkoop_docs': return { to: '/bestellingen?v=nakijken', label: 'Nakijken' }
+    case 'ophalen': return { to: '/bestellingen?v=ophalen', label: 'Openen' }
     case 'levertijd': return { to: `${proj}?tab=bestellingen`, label: 'Levertijd invullen' }
-    case 'prijzen': return { to: `${proj}?tab=kost&focus=prijzen`, label: 'Prijzen invullen' }
-    case 'kosten': return { to: `${proj}?tab=kost`, label: 'Kosten bekijken' }
-    case 'optimalisatie': return { to: `${ver}?tab=platen`, label: 'Platen bekijken' }
-    case 'stuklijst_fout': return { to: `${ver}?tab=controle`, label: 'Fouten bekijken' }
-    case 'stuklijst_opm': return { to: `${ver}?tab=controle`, label: 'Nakijken' }
+    case 'prijzen': return { to: `${proj}?tab=aanvullen`, label: 'Prijzen invullen' }
+    case 'kosten': return { to: `${proj}?tab=kosten`, label: 'Kosten bekijken' }
+    case 'optimalisatie': return { to: `${proj}?tab=kosten&rubriek=platen`, label: 'Platen bekijken' }
+    case 'stuklijst_fout': return { to: `${proj}?tab=tekening`, label: 'Fouten bekijken' }
+    case 'stuklijst_opm': return { to: `${proj}?tab=tekening`, label: 'Nakijken' }
     case 'klant_email': return { to: `${proj}?focus=email`, label: 'E-mail invullen' }
     case 'gegevens': return { to: `${proj}?focus=gegevens`, label: 'Invullen' }
     case 'datums': return { to: `${proj}?focus=datums`, label: 'Datum invullen' }
     // harde stap overgeslagen (offerte getekend / voorschot betaald), 7 nov 2026
     case 'uren': return { to: `/overzicht?uren=${f.ref}`, label: 'Uren invullen' }
     case 'regel': return { to: '/regels?sectie=Facturen', label: 'Regel aanpassen' }
-    case 'poort': return /offerte/i.test(f.title) ? { to: `${proj}?tab=offerte`, label: 'Offerte bekijken' } : { to: `${proj}?tab=facturen`, label: 'Facturen bekijken' }
+    case 'poort': return /offerte/i.test(f.title) ? { to: `${proj}?tab=getekend`, label: 'Offerte bekijken' } : { to: `${proj}?tab=facturen`, label: 'Facturen bekijken' }
     case 'partner_email': return { to: `/relaties?tab=partners&focus=${f.ref}:email`, label: 'E-mail invullen' }
     case 'stilstand': return { to: `${proj}?focus=fase`, label: 'Fase aanpassen' }
     case 'survey_nieuw': return { to: `${proj}?focus=survey`, label: 'Vragenlijst bekijken' }
@@ -48,17 +47,17 @@ export const actionFor = (f: Flag): { to: string; label: string } => {
     case 'oplevering': case 'werkpunt': case 'garantie': case 'review': return { to: `${proj}?tab=oplevering`, label: f.kind === 'werkpunt' ? 'Opvolgen' : f.kind === 'review' ? 'Review vragen' : 'Oplevering openen' }
     case 'nacalculatie': return { to: `${proj}?tab=nacalculatie`, label: 'Nacalculatie' }
     case 'capaciteit': return { to: '/capaciteit', label: 'Capaciteit bekijken' }
-    case 'factuur': return { to: f.project_code ? `${proj}?tab=facturen` : '/facturen', label: f.title.startsWith('Onbetaald') ? 'Opvolgen' : 'Factuur maken' }
+    case 'factuur': return { to: f.project_code ? `${proj}?tab=facturen` : '/geld?v=ontvangen', label: f.title.startsWith('Onbetaald') ? 'Opvolgen' : 'Factuur maken' }
     case 'controle': {
       const pc = f.project_code ? proj : null
-      if (f.title.startsWith('Aankoop')) return { to: '/facturen?tab=aankoop', label: 'Bekijken' }
+      if (f.title.startsWith('Aankoop')) return { to: '/geld?v=betalen', label: 'Bekijken' }
       if (f.title.startsWith('Offerte')) return { to: pc ? pc + '?tab=offerte' : '/projecten', label: 'Offerte openen' }
       if (f.title.startsWith('Bestelling')) return { to: pc ? pc + '?tab=bestellingen' : '/bestellingen', label: 'Bestelling bekijken' }
       if (f.title.startsWith('Klant')) return { to: pc ?? '/relaties', label: 'Klant aanvullen' }
-      return { to: pc ? pc + '?tab=facturen' : '/facturen', label: 'Bekijken' }
+      return { to: pc ? pc + '?tab=facturen' : '/geld?v=ontvangen', label: 'Bekijken' }
     }
     case 'planning': return { to: proj, label: 'Planning bekijken' }
-    case 'aankoopfactuur': return { to: '/facturen?tab=aankoop', label: 'Bekijken' }
+    case 'aankoopfactuur': return { to: '/geld?v=betalen', label: 'Bekijken' }
     case 'offerte': return { to: `${proj}?tab=offerte`, label: 'Offerte openen' }
     case 'partner': return { to: `${proj}?tab=productie`, label: 'Naar Productie' }
     case 'bestelling': return { to: `${proj}?tab=bestellingen`, label: 'Bestelling bekijken' }

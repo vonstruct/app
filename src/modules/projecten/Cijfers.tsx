@@ -4,7 +4,6 @@ import { supabase } from '../../core/supabase'
 import { useQuery } from '../../core/useQuery'
 import { ErrorBox, Loading } from '../../core/ui'
 import { fmtEur } from '../../core/format'
-import { PROJECTEN, Section } from '../../core/Section'
 
 /**
  * Cijfers (rapportering): omzet, offertes, pijplijn, marge en doorlooptijd per fase.
@@ -39,7 +38,7 @@ export function Cijfers() {
   const top = r ? Math.max(1, ...r.months.map((m) => Math.max(m.invoiced_incl, m.signed_excl))) : 1
 
   return (
-    <Section title="Cijfers" tabs={PROJECTEN}>
+    <div className="cijfers">
       <div className="cf">
         <div className="cf-year" role="group" aria-label="Jaar">
           <button className="btn-plain" onClick={() => setYear(year - 1)} aria-label="Vorig jaar">‹</button>
@@ -134,6 +133,6 @@ export function Cijfers() {
           </>
         )}
       </div>
-    </Section>
+    </div>
   )
 }

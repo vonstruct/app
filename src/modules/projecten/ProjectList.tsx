@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
-import { PROJECTEN, SectionTabs } from '../../core/Section'
 import { Icon, type IconName } from '../../core/icons'
 import { Empty, PageHead, Tiles } from '../../core/kit'
 import { ProjectThumb, useProjectImages } from '../../core/ProjectThumb'
@@ -35,10 +34,9 @@ export function ProjectList() {
 
   return (
     <section>
-      <PageHead title="Projecten" help={<>Een nieuw project maak je met de gouden <b>+</b>. Vul de projectcode in PaletteCAD in: elke upload wordt dan een nieuwe versie van dat project.</>}>
+      <PageHead title="Alle projecten" back={{ to: '/overzicht', label: 'Overzicht' }} help={<>Een nieuw project maak je met de gouden <b>+</b>. Vul de projectcode in PaletteCAD in: elke upload wordt dan een nieuwe versie van dat project.</>}>
         <input className="search-input" type="search" placeholder="Zoeken" aria-label="Zoek op code, klant of gemeente" value={search} onChange={(e) => setSearch(e.target.value)} />
       </PageHead>
-      <SectionTabs tabs={PROJECTEN} label="Projecten" />
       <ErrorBox error={q.error ?? ph.error} />
       {q.loading || ph.loading ? <Loading /> : (
         <>
@@ -53,7 +51,7 @@ export function ProjectList() {
                 return (
                   <li key={p.project_id}>
                     <Link to={`/projecten/${encodeURIComponent(p.project_code)}`} className="pl-card">
-                      <span className="pl-img"><ProjectThumb url={images[p.project_code]} title={p.title} />{todo.length > 0 && <span className={'k-n' + (todo.some((f) => f.prio === 1) ? ' late' : '')} title={`${todo.length} te doen`}>{todo.length}</span>}</span>
+                      <span className="pl-img"><ProjectThumb url={images[p.project_code]} name={p.client_name ?? p.title} />{todo.length > 0 && <span className={'k-n' + (todo.some((f) => f.prio === 1) ? ' late' : '')} title={`${todo.length} te doen`}>{todo.length}</span>}</span>
                       <span className="pl-body">
                         <b>{p.client_name || p.title || p.scene_title || p.project_code}</b>
                         <span className="muted">{[p.client_name ? p.title : null, p.site_city].filter(Boolean).join(', ') || p.project_code}</span>

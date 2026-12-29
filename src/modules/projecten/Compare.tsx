@@ -3,7 +3,7 @@ import { useQuery } from '../../core/useQuery'
 import { DataTable } from '../../core/DataTable'
 import { ErrorBox, Loading } from '../../core/ui'
 import { fmtNum } from '../../core/format'
-import type { Version } from './ProjectDetail'
+import type { Version } from './projectStatus'
 
 type Line = { group: string; item: string; unit: string; from: number; to: number }
 

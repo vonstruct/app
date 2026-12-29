@@ -47,13 +47,13 @@ async function open(today) {
   const seen = async (sel, timeout = 8000) => page.waitForSelector(sel, { timeout }).then(() => Date.now() - t0, () => null)
   return { page, seen, calls, close: () => ctx.close() }
 }
-const TILES = '.ozv-list', CLIENTS = '.ozv-client', FAIL = 'text=De lijst kon niet laden'
+const TILES = '.k-tile .k-n', CLIENTS = '.oc', FAIL = 'text=Niet alles kon laden'
 
 let s = await open(() => ({ ms: 150, status: 200 }))
 let ms = await s.seen(TILES)
 check(ms !== null && ms < MAX_MS, `Overzicht zichtbaar na ${ms} ms (grens ${MAX_MS} ms)`)
 // iets afvinken: de tegel Ophalen, eerste kaart
-await s.page.locator('.ozv-tile', { hasText: 'Ophalen' }).click()
+await s.page.locator('.k-tile', { hasText: 'Ophalen' }).click()
 const doneBtn = s.page.locator('.ozv-list .ozv-btn', { hasText: /^Opgehaald$/ }).first()
 if (await doneBtn.waitFor({ timeout: 4000 }).then(() => true, () => false)) {
   const before = await s.page.locator('.ozv-item').count()
@@ -74,7 +74,7 @@ check((await s.seen(TILES)) !== null, 'na één time-out lukt het vanzelf bij de
 await s.close()
 
 s = await open(() => ({ ms: 100, status: 500 }))
-check((await s.seen(FAIL)) !== null && (await s.page.locator(TILES).count()) === 0, 'blijft het mislukken: een melding, geen lege lijst')
+check((await s.seen(FAIL)) !== null && (await s.page.locator('.k-tile.none:not(.c-klant)').count()) === 0, 'blijft het mislukken: een melding, geen lege tegels')
 await s.close()
 await b.close()
 console.log(fails.length ? `\n${fails.length} fout(en)` : '\nSnelheid in orde')

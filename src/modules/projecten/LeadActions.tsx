@@ -30,7 +30,7 @@ const fill = (body: string, p: ProjectRow) => {
  * Apart en optioneel: de klant uitnodigen in het klantenportaal en de vragenlijst sturen (Edge Function invite-client, survey true/false).
  * Er gaat pas een mail naar de klant na een bevestiging.
  */
-export function LeadActions({ p, onDone }: { p: ProjectRow; onDone: () => void }) {
+export function LeadActions({ p, onDone, part }: { p: ProjectRow; onDone: () => void; part: 'go' | 'portaal' }) {
   const [tpls, setTpls] = useState<Tpl[]>([])
   const [msg, setMsg] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null)
   const [show, setShow] = useState<string | null>(null)
@@ -50,7 +50,7 @@ export function LeadActions({ p, onDone }: { p: ProjectRow; onDone: () => void }
   if (['closed', 'declined', 'on_hold'].includes(p.phase)) return null
   const early = ['lead', 'intake', 'survey', 'measuring'].includes(p.phase)
   const surveyDone = p.survey_status === 'submitted'
-  if (!early && surveyDone && login && !show && !msg) return null
+  if (part === 'go' && !early && !show && !msg) return null
 
   const goAhead = async () => {
     if (!window.confirm('Gaat het project door? Het gaat naar Ontwerp. Er gaat niets naar de klant.')) return
@@ -89,18 +89,18 @@ export function LeadActions({ p, onDone }: { p: ProjectRow; onDone: () => void }
 
   return (
     <div className="panel lead-actions">
-      {early && (
+      {early && part === 'go' && (
         <>
-          <h2>Na de kennismaking</h2>
-          <p className="muted">Gaat het project door? <strong>Go</strong> zet het project op Ontwerp. Er gaat niets naar de klant.</p>
+          <h2>Gaat het door?</h2>
+          <p className="muted"><strong>Go</strong> zet het project op Ontwerp. Er gaat niets naar de klant.</p>
           <div className="toolbar">
             <button className="primary" disabled={busy} onClick={goAhead}>Go: gaat door</button>
             <button disabled={busy} onClick={decline}>Niet doorgaan</button>
           </div>
         </>
       )}
-      <div className="la-portal">
-        <h3>Klantenportaal en vragenlijst <span className="muted small">· optioneel</span></h3>
+      {part === 'portaal' && <div className="la-portal">
+        <h2>Portaal en vragenlijst</h2>
         <p className="muted small">
           {login === null ? '' : login ? 'De klant heeft toegang tot het portaal.' : 'De klant is nog niet uitgenodigd.'}
           {surveyDone ? ' Vragenlijst ingediend.' : p.survey_status === 'open' ? ' Vragenlijst begonnen, nog niet ingediend.' : ''}
@@ -112,7 +112,7 @@ export function LeadActions({ p, onDone }: { p: ProjectRow; onDone: () => void }
           {!surveyDone && <button disabled={busy} onClick={() => invite(true)}>Vragenlijst sturen</button>}
           {!surveyDone && login && <button className="link" onClick={() => setShow('vragenlijst_herinnering')}>Herinnering vragenlijst (WhatsApp)</button>}
         </div>
-      </div>
+      </div>}
       {msg && <p className={msg.kind === 'ok' ? 'notice' : 'auth-msg error'}>{msg.text}</p>}
       {tpl && (
         <div className="msg-box">

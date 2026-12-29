@@ -23,16 +23,17 @@ type Item = { prio: number; kind: string; category: string; project_code: string
 
 /** Het menu (29/12/2026, visueel ontwerp): pictogram + één woord. `on` = adressen waarbij het oplicht. */
 const MENU: { label: string; to: string; icon: IconName; phone?: boolean; on: RegExp }[] = [
-  { label: 'Overzicht', to: '/overzicht', icon: 'home', phone: true, on: /^\/overzicht/ },
-  { label: 'Projecten', to: '/projecten', icon: 'kast', phone: true, on: /^\/(projecten|facturen(?!.*tab=aankoop))/ },
-  { label: 'Bestellen', to: '/bestellingen', icon: 'cart', phone: true, on: /^\/(bestellingen|facturen\?.*tab=aankoop)/ },
-  { label: 'Agenda', to: '/agenda', icon: 'cal', phone: true, on: /^\/(agenda|opdrachten|capaciteit|taken)/ },
+  { label: 'Overzicht', to: '/overzicht', icon: 'home', phone: true, on: /^\/(overzicht|projecten)/ },
+  { label: 'Bestellen', to: '/bestellingen', icon: 'cart', phone: true, on: /^\/bestellingen/ },
+  { label: 'Mails', to: '/inbox', icon: 'mail', phone: true, on: /^\/inbox/ },
+  { label: 'Geld', to: '/geld', icon: 'euro', phone: true, on: /^\/(geld|facturen|cijfers)/ },
+  { label: 'Agenda', to: '/agenda', icon: 'cal', on: /^\/(agenda|opdrachten|capaciteit|taken)/ },
   { label: 'Relaties', to: '/relaties', icon: 'people', on: /^\/relaties/ },
 ]
-const BEHEER = /^\/(beheer|cijfers|instellingen|regels|mails|inbox|portaal)/
+const BEHEER = /^\/(beheer|instellingen|regels|mails|portaal)/, MEER = /^\/(beheer|instellingen|regels|mails|portaal|agenda|opdrachten|capaciteit|taken|relaties|von)/
 
 /**
- * Kader van de app: op de computer een smalle balk links met pictogrammen, op de gsm een kopbalk en vier tabs onderaan.
+ * Kader van de app: op de computer een smalle balk links met pictogrammen, op de gsm een kopbalk en vijf tabs onderaan (Meer = Agenda, Relaties en Beheer).
  * Onderaan de balk: VON (vraag stellen) en Beheer (rood getal = iets met de systemen).
  */
 export function Layout() {
@@ -77,10 +78,9 @@ export function Layout() {
         <NewMenu />
         <SearchButton />
         {loc.pathname !== '/von' && <button className="tb-ico" onClick={ask} aria-label="Vraag het aan VON"><Icon n="von" /></button>}
-        <Link to="/beheer" className="tb-ico" aria-label="Beheer"><Icon n="gear" />{system > 0 && <span className="rail-n">{system}</span>}</Link>
       </header>
       {page}
-      <nav className="tabbar" aria-label="Menu">{MENU.filter((m) => m.phone).map((m) => entry(m, ''))}</nav>
+      <nav className="tabbar" aria-label="Menu">{MENU.filter((m) => m.phone).map((m) => entry(m, ''))}<Link to="/beheer" className={MEER.test(at) ? 'on' : ''} aria-current={MEER.test(at) ? 'page' : undefined}><Icon n="dots" /><span>Meer</span>{system > 0 && <span className="rail-n">{system}</span>}</Link></nav>
       {extra}
     </div>
   )

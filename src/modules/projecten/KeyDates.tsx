@@ -1,12 +1,11 @@
 import { supabase } from '../../core/supabase'
 import { toast } from '../../core/toast'
-import { useState } from 'react'
-import { DateInput, DateTimeInput } from '../../core/DateInput'
+import { DateInput } from '../../core/DateInput'
 
 /**
  * Datums van een project (view app_project_timeline) en de stage gates (view app_project_gates: due / done_at / passed).
  * Zelf in te vullen: deadline klant (+ reden), start van de werken (eerste werfdag) en plaatsing (start + dagen, ook weekend).
- * De app rekent terug. Gegevens via project_page (projectStatus.ts); getoond in het Verloop (Overview.tsx); "Kennismaking, deadline en plaatsing" opent DatesForm.
+ * De app rekent terug. Gegevens via project_page (projectStatus.ts); getoond in de stap Datum (StepWork.tsx).
  */
 export type Timeline = {
   project_code: string; deadline: string | null; deadline_reason: string | null; works_start: string | null; install_start: string | null; install_days: number | null
@@ -18,12 +17,10 @@ export type Gate = { stage: string; label: string; gate_label: string; sort: num
 export const dayLabel = (v: string | null) => (v ? new Date(v.length === 10 ? v + 'T12:00' : v).toLocaleDateString('nl-BE', { weekday: 'short', day: 'numeric', month: 'short' }) : '—')
 
 /** datum + uur (ISO) → "YYYY-MM-DDTHH:MM" in Belgische tijd, zoals DateTimeInput het verwacht */
-const localDt = (v: string | null) => (v ? new Date(v).toLocaleString('sv-SE', { timeZone: 'Europe/Brussels' }).slice(0, 16).replace(' ', 'T') : '')
+export const localDt = (v: string | null) => (v ? new Date(v).toLocaleString('sv-SE', { timeZone: 'Europe/Brussels' }).slice(0, 16).replace(' ', 'T') : '')
 
-/** Formulier "Kennismaking, deadline en plaatsing": kennismaking (projects.intro_at), deadline, start van de werken, plaatsing vanaf + tot (of dagen; tot = vanaf + dagen − 1, ook weekend), en "plan vanaf deadline". */
-export function DatesForm({ t, save, intro, onClose }: { t: Timeline; save: (patch: Partial<Timeline> & { intro_at?: string | null }) => Promise<void>; intro?: string | null; onClose: () => void }) {
-  const [introVal, setIntroVal] = useState(localDt(intro ?? null))
-  const introChanged = introVal !== localDt(intro ?? null)
+/** Datums van het project (stap Datum): deadline, start van de werken, plaatsing vanaf + tot (of dagen; tot = vanaf + dagen − 1, ook weekend), en "plan vanaf deadline". */
+export function DatesForm({ t, save }: { t: Timeline; save: (patch: Partial<Timeline>) => Promise<void> }) {
   const planFromDeadline = async () => {
     if (!t.deadline) return
     const { data, error } = await supabase.rpc('latest_free_install_week', { p_deadline: t.deadline })
@@ -35,10 +32,6 @@ export function DatesForm({ t, save, intro, onClose }: { t: Timeline; save: (pat
   return (
     <div className="ov-dates">
       <div className="kd-fields">
-        <label>Kennismaking
-          <DateTimeInput value={introVal} onChange={(e) => setIntroVal(e.target.value)} />
-          {introChanged && <button type="button" className="link small" onClick={() => save({ intro_at: introVal ? new Date(introVal).toISOString() : null })}>bewaren</button>}
-        </label>
         <label>Deadline klant
           <DateInput defaultValue={t.deadline ?? ''} key={'dl' + t.deadline} onBlur={(e) => (e.target.value || null) !== t.deadline && save({ deadline: e.target.value || null })} />
           <small className="muted">waartegen de klant het klaar wil (bv. verhuis)</small>
@@ -73,7 +66,6 @@ export function DatesForm({ t, save, intro, onClose }: { t: Timeline; save: (pat
       {late && <p className="notice bad-txt">Deadline in gevaar: de plaatsing is pas klaar op {dayLabel(t.install_end)}, de deadline is {dayLabel(t.deadline)}.</p>}
       <div className="toolbar small">
         {t.deadline && <button className="link small" onClick={planFromDeadline}>plan de plaatsing vanaf de deadline</button>}
-        <button className="link small" onClick={onClose}>klaar</button>
       </div>
     </div>
   )

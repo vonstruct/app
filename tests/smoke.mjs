@@ -8,7 +8,9 @@ const { chromium } = require('playwright')
 
 const BASE = process.env.BASE ?? 'http://localhost:4173/'
 const ROUTES = [
-  '#/beheer', '#/overzicht?v=ophalen', '#/overzicht?v=mails', '#/overzicht?v=betalen',
+  '#/beheer', '#/overzicht?v=ophalen', '#/inbox?v=alles', '#/inbox?focus=m1', '#/geld', '#/geld?v=ontvangen', '#/geld?v=nakijken', '#/cijfers',
+  '#/bestellingen?v=bestellen', '#/bestellingen?v=onderweg', '#/bestellingen?v=ophalen', '#/bestellingen?v=binnen', '#/bestellingen?v=nakijken',
+  ...['kennismaking', 'vragenlijst', 'go', 'maten', 'tekening', 'kleuren', 'kosten', 'aanvullen', 'versturen', 'getekend', 'voorschot', 'opmeting', 'bestellen', 'datum', 'pakket', 'materiaal', 'klaar', 'ophalen', 'plaatsen', 'oplevering', 'puntjes', 'factuur', 'mails', 'klant'].map((t) => '#/projecten/209901?tab=' + t),
   '#/overzicht', '#/von', '#/von?tab=gedaan', '#/von?tab=team', '#/inbox', '#/agenda', '#/opdrachten', '#/capaciteit', '#/taken',
   '#/bestellingen', '#/bestellingen?tab=mailbox', '#/facturen', '#/facturen?tab=aankoop',
   '#/projecten', '#/projecten/209901', '#/projecten/209901?tab=ontwerp', '#/projecten/209901?tab=geld', '#/projecten/209901?tab=uitvoering',

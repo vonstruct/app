@@ -1,292 +1,130 @@
-import { ErrorBoundary } from '../../core/ErrorBoundary'
-import { HoursQuickAdd } from '../../core/Hours'
-import { YukiHistory } from '../../core/YukiHistory'
-import type { Timeline } from './KeyDates'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { useParams, useSearchParams } from 'react-router'
+import { supabase } from '../../core/supabase'
 import { toast } from '../../core/toast'
-import { Overview, PhaseSteps } from './Overview'
-import { PlanningPanel } from './PlanningPanel'
-import { numbersOf, useProjectPage } from './projectStatus'
+import { ErrorBoundary } from '../../core/ErrorBoundary'
+import { EventFeed } from '../../core/EventFeed'
+import { Icon } from '../../core/icons'
+import { Drawer, IconBtn, PageHead, Pills } from '../../core/kit'
+import { MailList } from '../../core/MailList'
+import { openNew } from '../../core/NewMenu'
+import { PhaseSelect, usePhases } from '../../core/projects'
+import { ProjectThumb, useProjectImages } from '../../core/ProjectThumb'
+import { ErrorBox, Loading } from '../../core/ui'
+import { MailDocs } from '../bestellingen/MailDocs'
+import { isLate } from '../bestellingen/groups'
 import { BrochurePanel } from '../brochure/BrochurePanel'
 import { DocumentsPanel } from '../documenten/DocumentsPanel'
-import { NacalcPanel } from '../nacalculatie/NacalcPanel'
-import { HandoverPanel } from '../oplevering/HandoverPanel'
-import { Invoices } from '../facturen/Invoices'
-import { QuotePanel } from '../offerte/QuotePanel'
-import { ProjectCost } from './ProjectCost'
-import { ProductionPanel } from './ProductionPanel'
-import { Orders } from '../bestellingen/Orders'
-import { openNew } from '../../core/NewMenu'
-import { MailDocs } from '../bestellingen/MailDocs'
-import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { Link, useParams, useSearchParams } from 'react-router'
-import { supabase } from '../../core/supabase'
-import { DataTable } from '../../core/DataTable'
-import { ErrorBox, Loading } from '../../core/ui'
-import { fmtDate, fmtEur, fmtInt } from '../../core/format'
-import { Compare } from './Compare'
-import { VersionStats } from './tabs/Overzicht'
-import { PhaseSelect, usePhases } from '../../core/projects'
-import { Icon, type IconName } from '../../core/icons'
-import { Help, IconBtn, PageHead, Tiles, type Tone } from '../../core/kit'
-import { ProjectThumb, useProjectImages } from '../../core/ProjectThumb'
-import { PHASE_ICON } from './ProjectList'
+import { PointCards, usePointActions, useRooms } from '../punten/points'
 import { ClientPanel } from './ClientPanel'
-import { SurveyPanel } from './SurveyPanel'
-import { MailList } from '../../core/MailList'
-import { LeadActions } from './LeadActions'
-import { EventFeed } from '../../core/EventFeed'
-
-export type Version = {
-  id: string
-  version: number
-  received_at: string
-  exported_at: string | null
-  scene_title: string | null
-  n_cabinets: number
-  n_parts: number
-  n_errors: number
-  n_warnings: number
-}
+import type { Timeline } from './KeyDates'
+import { PHASE_ICON } from './ProjectList'
+import { useProjectPage } from './projectStatus'
+import { StepChecks, useAgendaTicks } from './StepChecks'
+import { StepWork } from './StepWork'
+import { flowOf, openStep, PHASES, resolve, SELF, type Side } from './steps'
 
 /**
- * Eén rij (8/11/2026, Olivier: de tabbladen stonden los van de fasebalk en waren bij elke fase dezelfde):
- * Overzicht · de 6 fasen · Dossier. Een fase aantikken toont haar stappen (PhaseSteps; enkel lezen als het niet de huidige fase is)
- * en het werk van die fase. De fase van het project wijzigen kan enkel met "Fase wijzigen".
- * ?tab= mag een tabblad of een onderdeel zijn (oude links zoals ?tab=offerte, ?tab=kost, ?tab=geld blijven werken).
+ * Projectpagina (29/12/2026): kop → 6 fasen → hoogstens 4 stappen → het werk van die stap. Ze opent op de stap waar het project nu zit.
+ * Geen aparte lijst "te doen": elk punt staat in zijn stap, alles over een leverancier in zijn kaart (Bestellen), mails en documenten achter de ronde knoppen.
+ * Welke stappen en welke afvinkpunten: steps.ts. Welk werk: StepWork.tsx. Alle gegevens in één verzoek (project_page), onthouden per project.
+ * ?tab=<stap> (oude namen blijven werken), ?paneel=mails|documenten|klant.
  */
-const PHASE_TABS: [string, string, string][] = [
-  ['aanvraag', 'lead', 'Aanvraag'], ['ontwerp', 'design', 'Ontwerp'], ['offerte', 'quote', 'Offerte'],
-  ['voorbereiding', 'signed', 'Voorbereiding'], ['productie', 'production', 'Productie'], ['plaatsing', 'installation', 'Plaatsing'],
-]
-const TAB_IDS = ['overzicht', ...PHASE_TABS.map(([id]) => id), 'dossier']
-const STAGE_OF: Record<string, string> = Object.fromEntries(PHASE_TABS.map(([id, st]) => [id, st]))
-const MAIN_OF: Record<string, string> = {
-  vragenlijst: 'aanvraag',
-  versies: 'ontwerp', kost: 'ontwerp', brochure: 'ontwerp',
-  offerte: 'offerte',
-  bestellingen: 'voorbereiding', facturen: 'voorbereiding',
-  productie: 'productie',
-  opdrachten: 'plaatsing', oplevering: 'plaatsing', nacalculatie: 'plaatsing',
-  mails: 'dossier', documenten: 'dossier', tijdlijn: 'dossier',
-}
-/** oude tabbladen (tot 8/11/2026) */
-const LEGACY: Record<string, string> = { planning: 'overzicht', geld: 'kost', uitvoering: 'bestellingen' }
-/** Welk onderdeel open staat als je een tabblad kiest */
-function defaultSub(tab: string, stage: string | null) {
-  if (tab === 'aanvraag') return 'vragenlijst'
-  if (tab === 'ontwerp') return 'versies'
-  if (tab === 'offerte') return 'offerte'
-  if (tab === 'voorbereiding') return 'bestellingen'
-  if (tab === 'productie') return 'productie'
-  if (tab === 'plaatsing') return stage === 'closed' ? 'oplevering' : 'opdrachten'
-  if (tab === 'dossier') return 'mails'
-  return ''
-}
-
-type Step = { id: string; label: string; icon: IconName; tone: Tone; status?: string; bad?: boolean }
-/** De onderdelen van een tabblad, in de volgorde waarin je werkt; elk met een korte status. */
-const Steps = ({ items, active, onPick }: { items: Step[]; active: string; onPick: (id: string) => void }) => (
-  <Tiles small label="Onderdelen" active={active} onPick={onPick} items={items.map((s) => ({ key: s.id, label: s.label, icon: s.icon, tone: s.tone, note: s.status }))} />
-)
-
 export function ProjectDetail() {
   const { code = '' } = useParams()
   const [params, setParams] = useSearchParams()
-  const focus = params.get('focus')
-  // alles van deze pagina in één verzoek (RPC project_page), onthouden per project: een ander tabblad vraagt niets opnieuw op
-  const page = useProjectPage(code)
-  const pd = page.data
-  const pq = { reload: page.reload, error: page.error }
-  // iets nieuws gemaakt via "+ Nieuw" of "+ Te doen": de pagina opnieuw laden
+  const page = useProjectPage(code), pd = page.data, project = pd?.project ?? undefined
+  const phases = usePhases(), rooms = useRooms(code), a = usePointActions()
   useEffect(() => { const on = () => page.reload(); window.addEventListener('nieuw-created', on); return () => window.removeEventListener('nieuw-created', on) }, [page.reload]) // eslint-disable-line react-hooks/exhaustive-deps
-  const ph = usePhases()
-  const project = pd?.project ?? undefined
-  // 5 tabbladen (6 nov 2026; waren er 14). ?tab= mag een tabblad of een onderdeel zijn (oude links zoals ?tab=offerte blijven werken).
-  // tab Planning is opgegaan in het Overzicht (5 nov): ?tab=planning toont het Overzicht.
-  const raw0 = params.get('tab') ?? (focus === 'survey' ? 'vragenlijst' : focus === 'mails' ? 'mails' : 'overzicht')
-  const raw = LEGACY[raw0] ?? raw0
-  const tab = MAIN_OF[raw] ?? (TAB_IDS.includes(raw) ? raw : 'overzicht')
-  const sub = MAIN_OF[raw] ? raw : defaultSub(tab, project?.stage ?? null)
-  const setTab = (t: string) => setParams(t === 'overzicht' ? {} : { tab: t }, { replace: true })
-  const nums = { data: pd ? numbersOf(pd) : null }
-  // gsm: het gekozen tabblad in beeld schuiven (enkel de rij tabbladen, niet de pagina)
-  const tabsRef = useRef<HTMLElement>(null)
-  useEffect(() => {
-    const n = tabsRef.current, el = n?.querySelector<HTMLElement>('button.on')
-    if (n && el) n.scrollLeft += el.getBoundingClientRect().left - n.getBoundingClientRect().left - (n.clientWidth - el.clientWidth) / 2
-  }, [tab])
-  // datums (deadline, start werken, plaatsing) bewaren op het project, daarna de pagina opnieuw laden
-  const saveDates = async (patch: Partial<Timeline> & { intro_at?: string | null }) => {
+  useAgendaTicks(code, pd, page.reload)
+  const flow = useMemo(() => (pd?.project ? flowOf(pd, pd.gates, rooms.rest) : null), [pd, rooms.rest])
+  const focus = params.get('focus'), at = flow ? resolve(flow, params.get('tab'), focus) : null
+  const side = (params.get('paneel') as Side | null) ?? at?.side ?? null
+  const step = flow?.steps.find((s) => s.id === at!.step), phase = step?.phase
+  // wat vanzelf afvinkt en nog open is, zie je aan de stap zelf; enkel tonen wat je kan afvinken of wanneer het klaar was
+  const byHand = new Set((pd?.templates ?? []).filter((t) => !t.auto_rule || ['agenda', 'measures_known'].includes(t.auto_rule)).map((t) => t.id))
+  const checks = (step?.checks ?? []).filter((c) => c.done || c.na || byHand.has(c.template_id))
+  const go = (tab: string) => setParams({ tab }, { replace: true })
+  const setSide = (s: Side | null) => setParams({ ...(step ? { tab: step.id } : {}), ...(s ? { paneel: s } : {}) }, { replace: true })
+  const saveProject = async (patch: Partial<Timeline> & { intro_at?: string | null }) => {
     const { error } = await supabase.from('projects').update(patch).eq('project_code', code)
     if (error) toast(error.message, 'err'); else { toast('Bewaard'); page.reload() }
   }
-  const tl = { t: pd?.timeline ?? null, gates: pd?.gates ?? [], save: saveDates, load: page.reload }
-  // klantgegevens: klein blok onder de kop; opent vanzelf als je komt om een ontbrekend veld in te vullen (?focus=email …)
-  const clientFocus = focus && !['fase', 'survey', 'mails', 'datums', 'prijzen'].includes(focus) ? focus : null
-  const [showClient, setShowClient] = useState(false)
-  const [addHours, setAddHours] = useState(false)
-  const versions = pd?.versions ?? []
-  const [a, setA] = useState<number | null>(null)
-  const [b, setB] = useState<number | null>(null)
-  const va = versions.find((v) => v.version === (a ?? versions[1]?.version))
-  const vb = versions.find((v) => v.version === (b ?? versions[0]?.version))
-
   const images = useProjectImages(project ? [code] : [])
   const wa = (project?.client_phone ?? '').replace(/[^\d+]/g, '').replace(/^\+/, '').replace(/^00/, '').replace(/^0/, '32')
-  const n = nums.data
-  const t = tl.t
-  const stage = project?.stage ?? ''
-  const after = (s: string) => ['installation', 'closed'].includes(stage) || (s === 'production' && stage === 'production')
-  const day = (d: string) => new Date(d + 'T12:00').toLocaleDateString('nl-BE', { weekday: 'short', day: 'numeric', month: 'short' })
-  // korte status bij elk onderdeel; de stap waar het project nu zit, staat open
-  const STEPS: Record<string, Step[]> = {
-    aanvraag: [
-      { id: 'vragenlijst', icon: 'chat', tone: 'klant', label: 'Wensen van de klant', status: project?.survey_status === 'submitted' ? 'vragenlijst ingediend' : project?.survey_status === 'open' ? 'vragenlijst bezig' : 'vragenlijst en intake' },
-    ],
-    ontwerp: [
-      { id: 'versies', icon: 'pen', tone: 'klant', label: 'Ontwerpen', status: versions.length ? `${versions.length} ${versions.length === 1 ? 'versie' : 'versies'} · nieuwste v${versions[0].version}` : 'nog geen ontwerp' },
-      { id: 'kost', icon: 'tag', tone: 'prijs', label: 'Kostprijs', status: !n ? '' : n.nCost ? `${fmtEur(n.cost)}${n.noPrice ? ` · ${n.noPrice} zonder prijs` : ''}` : 'nog niet berekend', bad: !!n?.noPrice },
-      { id: 'brochure', icon: 'image', tone: 'mails', label: 'Brochure', status: 'voor de klant, zonder prijzen' },
-    ],
-    offerte: [
-      { id: 'offerte', icon: 'doc', tone: 'prijs', label: 'Offerte', status: !n ? '' : n.quote ? [n.quote.number, n.quote.status, n.quote.total_incl != null ? fmtEur(n.quote.total_incl) : null].filter(Boolean).join(' · ') : 'nog geen offerte' },
-    ],
-    voorbereiding: [
-      { id: 'bestellingen', icon: 'cart', tone: 'bestellen', label: 'Bestellingen', status: !n ? '' : !n.orders.n ? 'nog geen bestellingen' : [n.orders.toOrder ? `${n.orders.toOrder} te bestellen` : null, n.orders.late ? `${n.orders.late} te laat` : null, `${n.orders.inside} van ${n.orders.n} binnen`].filter(Boolean).join(' · '), bad: !!n?.orders.late },
-      { id: 'facturen', icon: 'euro', tone: 'betalen', label: 'Facturen', status: !n ? '' : n.nInv ? `${fmtEur(n.paid)} van ${fmtEur(n.inv)} betaald` : 'na de offerte' },
-    ],
-    productie: [
-      { id: 'productie', icon: 'saw', tone: 'taken', label: 'Productie', status: !n?.partner ? (after('production') ? 'productiepakket' : 'productiepakket en partner') : n.partner.picked_up_at ? 'opgehaald' : n.partner.ready_at ? 'klaar bij de partner' : n.partner.status === 'doorgegeven' ? (n.partner.pickup_date ? `ophalen ${day(n.partner.pickup_date)}` : 'ophaaldatum ontbreekt') : 'nog niet doorgegeven', bad: n?.partner?.status === 'doorgegeven' && !n.partner.pickup_date && !n.partner.ready_at },
-    ],
-    plaatsing: [
-      { id: 'opdrachten', icon: 'hammer', tone: 'bestellen', label: 'Plaatsing', status: [t?.install_start ? `plaatsing ${day(t.install_start)}` : t?.target_install_week ? `plaatsing week ${t.target_install_week.split('-W')[1]}` : 'nog geen plaatsingsdatum', n?.jobsAhead ? `${n.jobsAhead} ${n.jobsAhead === 1 ? 'opdracht' : 'opdrachten'}` : null].filter(Boolean).join(' · ') },
-      { id: 'oplevering', icon: 'check', tone: 'ophalen', label: 'Oplevering', status: stage === 'closed' ? 'opgeleverd' : stage === 'installation' ? 'PV en werkpunten' : 'na de plaatsing' },
-      { id: 'nacalculatie', icon: 'chart', tone: 'prijs', label: 'Nacalculatie', status: stage === 'closed' ? 'klaar om na te kijken' : 'na de plaatsing' },
-    ],
-    dossier: [
-      { id: 'mails', icon: 'mail', tone: 'mails', label: 'Mails' },
-      { id: 'documenten', icon: 'folder', tone: 'bestellen', label: 'Documenten' },
-      { id: 'tijdlijn', icon: 'clock', tone: 'taken', label: 'Activiteit' },
-    ],
-  }
-  let body: ReactNode = null
-  if (project && ph.data) {
-    if (tab === 'overzicht') body = null
-    else if (sub === 'mails') body = <MailList project={code} limit={60} />
-    else if (sub === 'brochure') body = <BrochurePanel project={code} />
-    else if (sub === 'documenten') body = <DocumentsPanel project={code} />
-    else if (sub === 'nacalculatie') body = <NacalcPanel project={code} />
-    else if (sub === 'oplevering') body = <HandoverPanel project={code} />
-    else if (sub === 'facturen') body = <><Invoices project={code} /><div className="panel"><h2>In Yuki <Help>Facturen en betalingen uit de boekhouding die bij dit project horen: het offertenummer staat in de omschrijving (bv. "Voorschotfactuur" + offertenummer) of het is een factuur van de app. Andere facturen van deze klant tellen niet mee.</Help></h2><YukiHistory clientId={project.client_id} project={code} /></div></>
-    else if (sub === 'offerte') body = <QuotePanel project={code} />
-    else if (sub === 'kost') body = <ProjectCost project={code} onQuote={() => setTab('offerte')} />
-    else if (sub === 'productie') body = <ProductionPanel project={code} />
-    else if (sub === 'bestellingen') body = <><Orders project={code} /><div className="panel"><h2>Uit de mailbox <Help>Orderbevestigingen, facturen en leveringsbons van leveranciers die aan dit project gekoppeld zijn (bijlage gelezen). Na te kijken: Bestellen, tegel Mailbox.</Help></h2><MailDocs project={code} /></div></>
-    else if (sub === 'vragenlijst') body = <><LeadActions p={project} onDone={pq.reload} /><IntakeCard code={code} /><SurveyPanel code={code} focus={focus === 'survey'} /></>
-    else if (sub === 'opdrachten') body = <PlanningPanel project={project} />
-    else if (sub === 'tijdlijn') body = <EventFeed project={code} title="Tijdlijn" limit={40} />
-    else if (sub === 'versies') body = (
-      <>
-        {versions[0] && <><VersionStats dvId={versions[0].id} /></>}
-        {versions.length === 0 ? <p className="muted">Nog geen ontwerp uit PaletteCAD. Gebruik projectcode <b>{code}</b> in het veld "Project" en klik op de knop Supabase.</p> : (
-          <DataTable
-            rows={versions}
-            filter={false}
-            rowKey={(r) => r.id}
-            columns={[
-              { key: 'version', label: 'Versie', render: (r) => <Link to={`/projecten/${encodeURIComponent(code)}/v/${r.version}`}>v{r.version}</Link> },
-              { key: 'received_at', label: 'Ontvangen', render: (r) => fmtDate(r.received_at) },
-              { key: 'scene_title', label: 'Tekening' },
-              { key: 'n_parts', label: 'Onderdelen', align: 'right', render: (r) => fmtInt(r.n_parts) },
-              { key: 'n_errors', label: 'Fouten', align: 'right' },
-              { key: 'n_warnings', label: 'Aandachtspunten', align: 'right' },
-            ]}
-          />
-        )}
-        {versions.length > 1 && va && vb && (
-          <>
-            <h2>Vergelijken</h2>
-            <div className="toolbar">
-              <select value={va.version} onChange={(e) => setA(Number(e.target.value))}>{versions.map((v) => <option key={v.id} value={v.version}>v{v.version}</option>)}</select>
-              <span>met</span>
-              <select value={vb.version} onChange={(e) => setB(Number(e.target.value))}>{versions.map((v) => <option key={v.id} value={v.version}>v{v.version}</option>)}</select>
-            </div>
-            <Compare from={va} to={vb} />
-          </>
-        )}
-      </>
-    )
-    if (tab === 'overzicht') body = (
-      <>
-        {['lead', 'intake', 'survey', 'measuring'].includes(project.phase) && <LeadActions p={project} onDone={pq.reload} />}
-        {project.stage === 'lead' && <IntakeCard code={code} />}
-        <Overview project={project} page={pd!} t={tl.t} gates={tl.gates} nums={nums.data} saveDates={tl.save} onTab={(t) => setTab(t)} onSaved={page.reload} />
-      </>
-    )
-    else body = <>
-      {STAGE_OF[tab] && <PhaseSteps project={project} page={pd!} gates={tl.gates} stage={STAGE_OF[tab]} onTab={setTab} onSaved={page.reload} onDates={() => setParams({ focus: 'datums' }, { replace: true })} />}
-      {STEPS[tab].length > 1 && <Steps items={STEPS[tab]} active={sub} onPick={setTab} />}
-      {body}
-    </>
-  }
+  // gsm: de gekozen fase in beeld schuiven (enkel de rij, niet de pagina)
+  const bar = useRef<HTMLElement>(null)
+  useEffect(() => {
+    const n = bar.current, el = n?.querySelector<HTMLElement>('button.on')
+    if (n && el) n.scrollLeft += el.getBoundingClientRect().left - n.getBoundingClientRect().left - (n.clientWidth - el.clientWidth) / 2
+  }, [phase])
+  // leveranciers: wat er nieuw is of te laat, telt bij de stap Bestellen
+  const hot = rooms.orders.filter((c) => c.kind === 'loose' || c.kind === 'pickup' || isLate(c) || (c.kind === 'order' && c.news.length > 0))
+  const count = (id: string, pts: { prio: number }[]) => ({ n: pts.length + (id === 'bestellen' ? hot.length : 0), late: pts.some((f) => f.prio === 1) || (id === 'bestellen' && hot.some(isLate)) })
+  const Badge = ({ n, late }: { n: number; late: boolean }) => (n ? <span className={'k-n' + (late ? ' late' : '')} title={`${n} open`}>{n}</span> : null)
 
   return (
     <section className="pd">
       <div className="pd-top">
-        <PageHead media={project && <ProjectThumb url={images[code]} title={project.title} />} back={{ to: '/projecten', label: 'Projecten' }} title={project?.client_name ?? project?.title ?? code} sub={project && [project.client_name ? project.title : null, project.site_city, code].filter(Boolean).join(', ')}>
+        <PageHead media={project && <ProjectThumb url={images[code]} name={project.client_name ?? project.title} />} back={{ to: '/overzicht', label: 'Overzicht' }} title={project?.client_name ?? project?.title ?? code}
+          sub={project && [project.client_name ? project.title : null, project.site_city, code].filter(Boolean).join(', ')}>
           {project && <>
             {project.client_phone && <IconBtn icon="phone" label="Bellen" href={`tel:${project.client_phone}`} />}
             {project.client_phone && wa && <IconBtn icon="chat" label="WhatsApp" href={`https://wa.me/${wa}`} newTab />}
-            {project.client_email && <IconBtn icon="mail" label="Mailen" href={`mailto:${project.client_email}?subject=${encodeURIComponent(`Je project bij Vonstruct (${code})`)}`} />}
-            <IconBtn icon="person" label="Klantgegevens" on={showClient || !!clientFocus} onClick={() => setShowClient(!showClient)} />
-            <IconBtn icon="cal" label="Afspraak maken" onClick={() => setParams({ tab: 'overzicht', nieuw: 'afspraak' }, { replace: true })} />
-            <IconBtn icon="clock" label="Uren ingeven" onClick={() => setAddHours(true)} />
-            <button className="primary" onClick={() => openNew({ kind: 'todo', project: code })}><Icon n="plus" w={2.2} />Te doen</button>
+            <span className="k-badged"><IconBtn icon="mail" label="Mails" onClick={() => setSide('mails')} /><Badge n={rooms.mails.length} late={rooms.mails.some((f) => f.prio === 1)} /></span>
+            <IconBtn icon="folder" label="Documenten" onClick={() => setSide('documenten')} />
+            <IconBtn icon="person" label="Klant" onClick={() => setSide('klant')} />
+            <button className="primary pd-todo" aria-label="Te doen toevoegen" onClick={() => openNew({ kind: 'todo', project: code })}><Icon n="plus" w={2.2} /><span>Te doen</span></button>
           </>}
         </PageHead>
       </div>
-      {project && (showClient || clientFocus) && <div className="pd-client"><ClientPanel project={project} focus={clientFocus} onSaved={pq.reload} /></div>}
-      <div className={'pd-nav' + (focus === 'fase' ? ' focus' : '')}>
-        <nav className="pd-tabs pd-phases" aria-label="Overzicht, fasen en dossier van het project" ref={tabsRef}>
-          {TAB_IDS.map((id) => {
-            const o = n?.open[id]
-            const badge = o && tab !== id ? <span className={'k-n' + (o.urgent ? ' late' : '')} title={`${o.n} open ${o.n === 1 ? 'punt' : 'punten'}`}>{o.n}</span> : null
-            const ph = PHASE_TABS.find(([x]) => x === id)
-            if (!ph) return <button key={id} className={'plain' + (tab === id ? ' on' : '')} onClick={() => setTab(id)}><Icon n={id === 'overzicht' ? 'home' : 'folder'} /><b>{id === 'overzicht' ? 'Overzicht' : 'Dossier'}</b>{badge}</button>
-            const g = tl.gates.find((x) => x.stage === ph[1])
-            const cur = tl.gates.find((x) => !x.passed)
-            const closed = !['lead', 'design', 'quote', 'signed', 'production', 'installation'].includes(stage)
-            const st = g?.passed ? 'done' : g && g === cur && !closed ? 'now' : ''
+      <ErrorBox error={page.error} />
+      {!pd ? (page.loading ? <Loading /> : null) : !project || !flow || !step ? <p className="muted">Project {code} niet gevonden.</p> : <>
+        {project.phase_active === false && <p className="notice">{project.phase_label}</p>}
+        <nav className="pf" aria-label="Fasen" ref={bar}>
+          {flow.phases.map((p, i) => {
+            const own = flow.steps.filter((s) => s.phase === p.id), b = p.id === 'voorbereiding' ? count('bestellen', own.flatMap((s) => s.points)) : p
             return (
-              <button key={id} className={'ph ' + st + (tab === id ? ' on' : '')} onClick={() => setTab(id)} title={g?.gate_label ?? undefined}>
-                <Icon n={st === 'done' ? 'check' : PHASE_ICON[ph[1]]} w={st === 'done' ? 2.4 : 1.8} />
-                <b>{g?.label ?? ph[2]}</b>{badge}
-                {g?.due && st !== 'done' && <small>{g.due.slice(8, 10)}/{g.due.slice(5, 7)}</small>}
+              <button key={p.id} className={p.state + (phase === p.id ? ' on' : '')} aria-current={phase === p.id ? 'step' : undefined} onClick={() => go(openStep(flow, p.id))}>
+                <Icon n={p.state === 'done' ? 'check' : PHASE_ICON[PHASES[i].stage]} w={p.state === 'done' ? 2.4 : 1.8} /><b>{p.label}</b>
+                {p.due && p.state !== 'done' && <small>{p.due.slice(8, 10)}/{p.due.slice(5, 7)}</small>}
+                <Badge n={b.n} late={b.late} />
               </button>
             )
           })}
         </nav>
-        {project && ph.data && <label className="ov-phase pd-phase">{!['lead', 'design', 'quote', 'signed', 'production', 'installation'].includes(stage) ? <b>{project.phase_label}</b> : <span className="muted small">Fase wijzigen</span>}<PhaseSelect p={project} phases={ph.data} onSaved={page.reload} /></label>}
-      </div>
-      {focus === 'fase' && <p className="notice">Kies rechts bij "Fase wijzigen" de fase waarin het project nu zit.</p>}
-      <ErrorBox error={page.error} />
-      {!pd ? (page.loading ? <Loading /> : null) : !project ? <p className="muted">Project {code} niet gevonden.</p> : <div className="pd-body"><ErrorBoundary key={tab + '/' + sub} title="Dit onderdeel kon niet getoond worden">{body}</ErrorBoundary></div>}
-      {addHours && <HoursQuickAdd project={code} onClose={() => setAddHours(false)} onSaved={page.reload} />}
+        <nav className="pst" aria-label="Stappen">
+          {flow.steps.filter((s) => s.phase === phase).map((s) => (
+            <button key={s.id} className={s.state + (s.id === step.id ? ' on' : '')} aria-current={s.id === step.id ? 'step' : undefined} onClick={() => go(s.id)}>
+              <Icon n={s.state === 'done' ? 'check' : s.icon} w={s.state === 'done' ? 2.4 : 1.8} /><b>{s.label}</b><Badge {...count(s.id, s.points)} />
+            </button>
+          ))}
+        </nav>
+        <div className="pd-body">
+          <PointCards key={step.id} list={step.points.filter((f) => !SELF.has(f.kind))} a={a} hideWho tone="prijs" />
+          <ErrorBoundary key={'w' + step.id} title="Dit onderdeel kon niet getoond worden">
+            <StepWork step={step.id} project={project} page={pd} go={go} reload={page.reload} saveProject={saveProject} />
+          </ErrorBoundary>
+          {checks.length > 0 && <section className="panel st-box"><StepChecks project={project} page={pd} checks={checks} later={step.state === 'later'} onSaved={page.reload} /></section>}
+        </div>
+      </>}
+      {project && side === 'mails' && <Drawer wide title="Mails" sub={project.client_name} icon="mail" tone="mails" onClose={() => setSide(null)}>
+        <PointCards list={rooms.mails} a={a} tone="mails" hideWho /><MailList project={code} limit={60} />
+      </Drawer>}
+      {project && side === 'documenten' && <Drawer wide title="Documenten" sub={project.client_name} icon="folder" tone="bestellen" onClose={() => setSide(null)}><Files code={code} first={params.get('tab') === 'tijdlijn' ? 'activiteit' : 'documenten'} /></Drawer>}
+      {project && side === 'klant' && <Drawer title={project.client_name ?? 'Klant'} sub={project.title} icon="person" onClose={() => setSide(null)}>
+        <ClientPanel project={project} focus={focus && focus !== 'fase' ? focus : null} onSaved={page.reload} />
+        {phases.data && <label className="pd-fase">Fase van het project<PhaseSelect p={project} phases={phases.data} onSaved={page.reload} /></label>}
+      </Drawer>}
+      {a.el}
     </section>
   )
 }
 
-/** Samenvatting van de Intake-agent (nieuwe aanvraag of vragenlijst): wat de klant wil, wat ontbreekt, volgende stap. */
-function IntakeCard({ code }: { code: string }) {
-  const [x, setX] = useState<{ intake_summary: string | null; intake_missing: string | null; intake_next: string | null; intake_at: string | null } | null>(null)
-  useEffect(() => { supabase.from('projects').select('intake_summary,intake_missing,intake_next,intake_at').eq('project_code', code).maybeSingle().then(({ data }) => setX(data as never)) }, [code])
-  if (!x?.intake_summary) return null
-  return (
-    <section className="panel intake-card">
-      <div className="intake-head"><b>Intake</b><span className="muted small">samengevat door VON · {x.intake_at ? new Date(x.intake_at).toLocaleDateString('nl-BE', { day: 'numeric', month: 'short' }) : ''}</span></div>
-      <p className="intake-sum">{x.intake_summary}</p>
-      {x.intake_missing && <p className="small"><b>Ontbreekt:</b> {x.intake_missing}</p>}
-      {x.intake_next && <p className="small"><b>Volgende stap:</b> {x.intake_next}</p>}
-    </section>
-  )
+function Files({ code, first }: { code: string; first: 'documenten' | 'activiteit' }) {
+  const [v, setV] = useState<'documenten' | 'leveranciers' | 'brochure' | 'activiteit'>(first)
+  return <>
+    <Pills label="Documenten" active={v} onPick={setV} items={[{ key: 'documenten', label: 'Tekeningen en foto’s' }, { key: 'leveranciers', label: 'Leveranciers' }, { key: 'brochure', label: 'Brochure' }, { key: 'activiteit', label: 'Activiteit' }]} />
+    {v === 'documenten' ? <DocumentsPanel project={code} /> : v === 'leveranciers' ? <MailDocs project={code} /> : v === 'brochure' ? <BrochurePanel project={code} /> : <EventFeed project={code} title="Activiteit" limit={40} />}
+  </>
 }

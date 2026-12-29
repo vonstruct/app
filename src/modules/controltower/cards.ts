@@ -35,7 +35,7 @@ export const shop = (s: string) => {
   for (let p = ''; p !== t;) { p = t; t = t.replace(/[\s,]+(b\.?v\.?(b\.?a\.?)?|n\.?v\.?|v\.?o\.?f\.?|gmbh|s\.?r\.?l\.?|belux|benelux|belgie|belgium|nederland|centres)\.?$/i, '').trim() }
   return t || s.trim()
 }
-const key = (s: string) => shop(s).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '')
+export const supplierKey = (s: string) => shop(s).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '')
 const euro = (s: string | null | undefined) => s?.match(/€\s?[\d.]+(,\d{2})?/)?.[0] ?? ''
 const NODOC = /: geen project$/
 
@@ -83,12 +83,13 @@ const dueOf = (f: Flag) => {
   return m ? `${m[3]}-${m[2]}-${m[1]}` : null
 }
 
-export function toCards(flags: Flag[]): Card[] {
+/** `known` = leveranciers met een bestelling (zo vindt een taak in vrije tekst haar leverancier); `perSupplier` = alles van één leverancier en project samen, ook mails. */
+export function toCards(flags: Flag[], known: string[] = [], perSupplier = false): Card[] {
   const today = isoToday()
   const list = flags.filter((f) => f.prio < 3 && !isSystem(f)).map((f) => { const [b, s] = big(f); return { f, big: b, sub: s, cat: catOf(f), task: f.kind === 'taak' || f.kind === 'taak_buiten' } })
   // een taak in vrije tekst: staat er een bekende leverancier in, dan hoort ze bij die kaart
-  const names = new Map<string, string>()
-  for (const x of list) if (!x.task && ['mails', 'bestellen', 'ophalen', 'betalen'].includes(x.cat) && x.f.kind !== 'inkoop_docs' && x.big.length >= 4 && x.big !== x.f.client_name && x.big !== 'VON') names.set(key(x.big), x.big)
+  const names = new Map<string, string>(known.map((n) => [supplierKey(n), n]))
+  for (const x of list) if (!x.task && ['mails', 'bestellen', 'ophalen', 'betalen'].includes(x.cat) && x.f.kind !== 'inkoop_docs' && x.big.length >= 4 && x.big !== x.f.client_name && x.big !== 'VON') names.set(supplierKey(x.big), x.big)
   const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
   const by = new Map<string, Card>()
   for (const x of list) {
@@ -99,8 +100,8 @@ export function toCards(flags: Flag[]): Card[] {
       if (at < Infinity) x.sub = text
     }
     const nodoc = x.f.kind === 'von_voorstel' && NODOC.test(x.f.proposal_title ?? '')
-    const g = x.big === 'Taak' ? 'los:' + x.f.ref : nodoc ? 'geenproject' : x.f.kind === 'leverancier' ? 'prijslijst' : x.cat === 'klant' ? (x.task ? 'taak:' + key(x.big) : x.f.kind + ':' + (x.f.ref ?? x.f.project_code ?? x.big)) : `${key(x.big)}:${x.cat === 'prijs' ? x.f.project_code ?? '' : ''}`
-    const id = `${x.cat}|${g}`, due = dueOf(x.f), late = x.f.prio === 1 || (!!due && due <= today)
+    const g = x.big === 'Taak' ? 'los:' + x.f.ref : nodoc ? 'geenproject' : x.f.kind === 'leverancier' ? 'prijslijst' : x.cat === 'klant' ? (x.task ? 'taak:' + supplierKey(x.big) : x.f.kind + ':' + (x.f.ref ?? x.f.project_code ?? x.big)) : `${supplierKey(x.big)}:${x.cat === 'prijs' ? x.f.project_code ?? '' : ''}`
+    const id = perSupplier && x.big !== 'Taak' ? `bestellen|${supplierKey(x.big)}` : `${x.cat}|${g}`, due = dueOf(x.f), late = x.f.prio === 1 || (!!due && due <= today)
     const c = by.get(id)
     if (c) { c.items.push({ f: x.f, big: x.big, sub: x.sub }); c.late ||= late; if (due && (!c.due || due < c.due)) c.due = due; if (c.client !== x.f.client_name) c.client = null }
     else by.set(id, { id, cat: x.cat, big: x.big, sub: x.sub, client: x.f.client_name, due, late, items: [{ f: x.f, big: x.big, sub: x.sub }], general: nodoc })
@@ -113,7 +114,7 @@ export function toCards(flags: Flag[]): Card[] {
     else if (c.id === 'prijs|prijslijst') { c.big = `${n} prijslijsten`; c.sub = 'te oud' }
     else {
       const inv = c.items.find((e) => e.f.kind === 'aankoopfactuur')
-      c.sub = inv ? `${inv.sub}, nakijken` : c.items.every((e) => e.sub === c.items[0].sub) ? `${c.items[0].sub} (${n})` : `${n} ${c.items.every((e) => e.f.kind.startsWith('taak')) ? 'taken' : WORD[c.cat]}`
+      c.sub = perSupplier ? `${n} punten` : inv ? `${inv.sub}, nakijken` : c.items.every((e) => e.sub === c.items[0].sub) ? `${c.items[0].sub} (${n})` : `${n} ${c.items.every((e) => e.f.kind.startsWith('taak')) ? 'taken' : WORD[c.cat]}`
     }
   }
   return [...by.values()].sort((a, b) => Number(b.late) - Number(a.late) || (a.due ?? '9').localeCompare(b.due ?? '9'))

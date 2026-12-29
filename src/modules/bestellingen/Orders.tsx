@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Link } from 'react-router'
 import { supabase } from '../../core/supabase'
 import { useQuery } from '../../core/useQuery'
@@ -7,262 +7,141 @@ import { fmtEur } from '../../core/format'
 import { toast } from '../../core/toast'
 import { DateInput } from '../../core/DateInput'
 import { Icon } from '../../core/icons'
-import { Help, Tiles, type TileItem } from '../../core/kit'
+import { Card, Drawer, Help, Tiles } from '../../core/kit'
+import { dateText, PointLines, usePointActions, usePoints } from '../punten/points'
+import { bundle, firstTile, how, isLate, newsTitle, orderTiles, partnerStatus, statusOf, today, whatOf, type AnyCard, type OrderCard, type Rubriek } from './groups'
+import { useOrders, type Delivery, type Order } from './store'
 
 /**
- * Bestellingen per leverancier (tabel `orders`, view `app_orders` berekent "bestellen vóór" uit
- * nodig-op − levertermijn − buffer). Lijst aanmaken/bijwerken uit de kosten = RPC `orders_generate`.
- * Met `project`: enkel dat project (tab Bestellingen op de projectpagina), anders alle projecten (Planning).
+ * Bestellingen (29/12/2026): één kaart per leverancier; aantikken opent het paneel rechts met wat er nieuw is (mails, documenten, voorstellen),
+ * de artikels en de gegevens van de bestelling. Welke kaart waar staat: groups.ts. De gegevens: store.ts.
  */
-type Order = {
-  id: string; project_code: string; supplier: string; ordered_by: string | null; categories: string[] | null
-  status: string; needed_by: string | null; needed_by_manual: boolean; lead_days: number | null; lead_days_eff: number
-  order_by: string | null; ordered_at: string | null; expected_at: string | null; delivered_at: string | null
-  reference: string | null; amount: number | null; n_lines: number; note: string | null; urgency: string; manual?: boolean
-  client_name: string | null; project_title: string | null
-  shipped_at?: string | null; actual_amount?: number | null; n_docs?: number
-  needed_src?: string | null; expected_src?: string | null; lead_src?: string | null
-  delivery?: Delivery | null; pickup_by?: string | null; items_text?: string | null
-  /** einde plaatsing als het tot dan mag binnenkomen (niet voor platen/kanten); order_by_last = uiterlijk bestellen */
-  ok_until?: string | null; order_by_last?: string | null
-  /** besteld door een partner: hoort bij de productie door de partner, niet bij de gewone bestellingen */
-  via_partner?: boolean
-}
-/** Productie bij een partner (app_partner_orders): de partner bestelt platen en kanten, zaagt, freest en kant af; jij haalt op. */
-type PartnerOrder = {
-  project_code: string; partner: string; id: string | null; status: string; sent_at: string | null
-  pickup_date: string | null; pickup_default: boolean; pickup_slot: string | null; pickup_answer: string | null
-  ready_at: string | null; picked_up_at: string | null; n_open: number; n_ordered: number; n_in: number
-  send_by: string | null; late: boolean
-}
-const partnerStatus = (po: PartnerOrder): [string, string] => {
-  if (po.picked_up_at) return ['Opgehaald', 'ok']
-  if (po.status !== 'doorgegeven') return ['Nog doorgeven', po.send_by && po.send_by < today() ? 'bad' : 'warn']
-  if (po.pickup_answer === 'probleem') return ['Ophalen lukt niet', 'bad']
-  if (po.late) return ['Materiaal te laat', 'bad']
-  if (po.ready_at) return ['Klaar om op te halen', 'warn']
-  if (po.n_open > 0) return [`${po.partner} bestelt nog`, '']
-  if (po.n_ordered > 0) return ['Materiaal besteld', '']
-  if (po.n_in > 0) return ['In productie', '']
-  return ['Doorgegeven', '']
-}
-const subStatus = (o: Order) => (o.status === 'geleverd' ? 'binnen' : o.status === 'te bestellen' ? 'nog te bestellen' : 'besteld' + (o.expected_at ? ', verwacht ' + dd(o.expected_at) : ''))
-/** Hoe een bestelling binnenkomt (7 nov 2026): de leverancier levert, ik haal op, de klant of een onderaannemer haalt op. */
-type Delivery = 'levering' | 'ophalen' | 'klant' | 'onderaannemer'
 const DELIVERY: [Delivery, string][] = [['levering', 'Levering'], ['ophalen', 'Ik haal op'], ['klant', 'Klant haalt op'], ['onderaannemer', 'Onderaannemer haalt op']]
-const how = (o: Order): Delivery => o.delivery ?? 'levering'
-const picker = (o: Order) => (how(o) === 'klant' ? 'Klant' : how(o) === 'onderaannemer' ? (o.pickup_by || 'Onderaannemer') : '')
 type Line = { id: string; category: string | null; description: string | null; article_no: string | null; qty: number | null; unit: string | null; total: number | null }
-
 const STATUSES = ['te bestellen', 'besteld', 'bevestigd', 'geleverd', 'geannuleerd']
 const d = (v: string | null) => (v ? new Date(v + 'T12:00').toLocaleDateString('nl-BE', { day: 'numeric', month: 'short' }) : '—')
-const today = () => new Date().toLocaleDateString('sv-SE')
-/** Inkoop in rubrieken (7 nov 2026): te bestellen · op te halen · besteld · binnen; geannuleerd en vervallen enkel bij "Alles". */
-type Rub = { key: string; label: string; dateLabel: string; sort: (a: Order, b: Order) => number }
-const URANK = ['te laat', 'nu bestellen', 'levertijd onbekend', 'geen deadline', 'later']
-const RUBRIEKEN: Rub[] = [
-  { key: 'bestellen', label: 'Te bestellen', dateLabel: 'Bestellen vóór', sort: (a, b) => (URANK.indexOf(a.urgency) - URANK.indexOf(b.urgency)) || (a.needed_by ?? '9').localeCompare(b.needed_by ?? '9') },
-  { key: 'ophalen', label: 'Op te halen', dateLabel: 'Klaar op', sort: (a, b) => (a.expected_at ?? a.needed_by ?? '9').localeCompare(b.expected_at ?? b.needed_by ?? '9') },
-  { key: 'onderweg', label: 'Besteld', dateLabel: 'Verwacht', sort: (a, b) => (a.expected_at ?? '9').localeCompare(b.expected_at ?? '9') },
-  { key: 'binnen', label: 'Binnen', dateLabel: 'Binnen op', sort: (a, b) => (b.delivered_at ?? '').localeCompare(a.delivered_at ?? '') },
-  { key: 'af', label: 'Geannuleerd of vervallen', dateLabel: '', sort: (a, b) => a.supplier.localeCompare(b.supplier) },
-]
-const rubriekOf = (o: Order) => (o.status === 'geannuleerd' || o.urgency === 'vervallen' ? 'af' : o.status === 'te bestellen' ? 'bestellen' : o.status === 'geleverd' ? 'binnen' : how(o) === 'ophalen' ? 'ophalen' : 'onderweg')
-const statusOf = (o: Order): [string, string] => {
-  if (o.status === 'geannuleerd') return ['Geannuleerd', 'muted']
-  if (o.urgency === 'vervallen') return ['Niet meer nodig', 'muted']
-  if (o.status === 'te bestellen') return ({ 'te laat': ['Te laat', 'bad'], 'nu bestellen': ['Nu bestellen', 'warn'], 'levertijd onbekend': ['Levertijd onbekend', 'warn'] } as Record<string, [string, string]>)[o.urgency] ?? ['Te bestellen', '']
-  if (o.status === 'geleverd') return [how(o) === 'levering' ? 'Binnen' : how(o) === 'ophalen' ? 'Opgehaald' : `${picker(o)} heeft opgehaald`, 'ok']
-  if (o.urgency === 'komt te laat') return ['Komt te laat', 'bad']
-  if (how(o) === 'ophalen') return o.urgency === 'op te halen' ? [o.expected_at && o.expected_at <= today() ? 'Ligt klaar' : 'Nu ophalen', 'warn'] : [o.urgency === 'tijdens plaatsing' ? 'Ophalen tijdens plaatsing' : 'Later ophalen', '']
-  if (how(o) !== 'levering') return [`${picker(o)} haalt op`, '']
-  if (o.urgency === 'tijdens plaatsing') return ['Komt tijdens plaatsing', '']
-  if (o.urgency === 'levering te laat') return ['Geleverd?', 'warn']
-  if (o.shipped_at) return ['Verzonden', '']
-  return [o.status === 'besteld' ? 'Besteld' : 'Bevestigd', '']
-}
-/**
- * Wat er besteld is (7 nov 2026: meteen de artikels zelf). main = "2 × naam · 178 m naam" (app_orders.items_text, duurste eerst),
- * sub = rubrieken · aantal artikels · aanvulling. Bestelling uit een mail zonder artikellijnen: de artikels uit de mail (niet het onderwerp).
- */
-const whatOf = (o: Order): { main: string; sub: string } => {
-  const cats = (o.categories ?? []).join(', ')
-  const extra = o.note?.startsWith('Aanvulling') ? 'aanvulling (kwam er later bij)' : ''
-  if (o.n_lines > 0) return { main: o.items_text || cats || 'artikels', sub: [cats, `${o.n_lines} ${o.n_lines === 1 ? 'artikel' : 'artikels'}`, extra].filter(Boolean).join(' · ') }
-  const parts = (o.note ?? '').replace(/^Uit mail:\s*/, '').split(' · ').map((x) => x.trim()).filter(Boolean)
-  const main = (parts.length > 1 ? parts.slice(1).join(' · ') : cats || parts[0]) || 'eigen bestelling'
-  return { main, sub: main !== cats ? cats : '' }
-}
 const dd = (v: string | null | undefined) => (v ? new Date(v + 'T12:00').toLocaleDateString('nl-BE', { day: '2-digit', month: '2-digit', year: 'numeric' }) : '—')
+const subStatus = (o: Order) => (o.status === 'geleverd' ? 'binnen' : o.status === 'te bestellen' ? 'nog te bestellen' : 'besteld' + (o.expected_at ? ', verwacht ' + dd(o.expected_at) : ''))
 
-/** Waar een datum vandaan komt: feit (uit mail, ingevuld, planning) of aanname (regel). */
-export function Src({ s }: { s?: string | null }) {
-  if (!s) return null
-  const assumed = s.startsWith('aanname')
-  return <span className={'src-tag' + (assumed ? ' assumed' : '')} title={assumed ? 'Berekend uit een regel (aanname), geen feit' : 'Feit'}>{s}</span>
-}
-
-/** Alle bestellingen (of die van één project) en de productie bij partners. De lijst van alle projecten blijft even bewaard, zodat wisselen van tegel niets opnieuw laadt. */
-let seen: { q: Order[]; p: PartnerOrder[] } | null = null
-export function useOrders(project?: string) {
-  const q = useQuery<Order[]>(() => {
-    let r = supabase.from('app_orders').select('*')
-    if (project) r = r.eq('project_code', project)
-    return r.order('order_by', { ascending: true, nullsFirst: false })
-  }, [project])
-  const pq = useQuery<PartnerOrder[]>(() => {
-    let r = supabase.from('app_partner_orders').select('project_code,partner,id,status,sent_at,pickup_date,pickup_default,pickup_slot,pickup_answer,ready_at,picked_up_at,n_open,n_ordered,n_in,send_by,late')
-    if (project) r = r.eq('project_code', project)
-    return r.order('pickup_date', { ascending: true, nullsFirst: false })
-  }, [project])
-  if (!project && q.data && pq.data) seen = { q: q.data, p: pq.data }
-  const orders = q.data ?? (project ? null : seen?.q ?? null), partners = pq.data ?? (project ? null : seen?.p ?? null)
-  return { orders, partners, error: q.error ?? pq.error, reload: q.reload }
-}
-type Data = ReturnType<typeof useOrders>
-
-export type Rubriek = 'bestellen' | 'ophalen' | 'onderweg' | 'partner' | 'binnen'
-const since = () => new Date(Date.now() - 14 * 864e5).toLocaleDateString('sv-SE')
-/** binnen = de laatste 14 dagen; `all` = ook oudere, geannuleerde en vervallen */
-const inRub = (o: Order, r: Rubriek, all: boolean) => {
-  if (o.via_partner) return false
-  const k = rubriekOf(o)
-  return k === r ? r !== 'binnen' || all || (o.delivered_at ?? '') >= since() : r === 'binnen' && all && k === 'af'
-}
-const partnerRows = (d: Data) => (d.partners ?? []).filter((po) => !po.picked_up_at || po.picked_up_at.slice(0, 10) >= since()).map((po) => ({
-  po, subs: (d.orders ?? []).filter((o) => o.via_partner && o.project_code === po.project_code && o.ordered_by === po.partner && o.status !== 'geannuleerd' && o.urgency !== 'vervallen'),
-})).filter((x) => x.subs.length || x.po.id)
-
-/** De tegels van Bestellen, met hoeveel er in zit en of er iets te laat is. */
-export function orderTiles(d: Data): TileItem<Rubriek>[] {
-  const of = (r: Rubriek) => { const l = (d.orders ?? []).filter((o) => inRub(o, r, false)); return { n: l.length, late: l.some((o) => statusOf(o)[1] === 'bad') } }
-  const pr = partnerRows(d)
-  return [
-    { key: 'bestellen', label: 'Te bestellen', icon: 'cart', tone: 'bestellen', ...of('bestellen') },
-    { key: 'ophalen', label: 'Ophalen', icon: 'box', tone: 'ophalen', ...of('ophalen') },
-    { key: 'onderweg', label: 'Onderweg', icon: 'truck', tone: 'mails', ...of('onderweg') },
-    { key: 'partner', label: 'Productie', icon: 'saw', tone: 'taken', n: pr.length, late: pr.some((x) => partnerStatus(x.po)[1] === 'bad') },
-    { key: 'binnen', label: 'Binnen', icon: 'check', tone: 'klant', n: of('binnen').n },
-  ]
-}
-export const firstTile = (t: TileItem<Rubriek>[]) => (t.find((x) => x.late) ?? t.find((x) => x.n) ?? t[0]).key
-
-/** Bestellingen op de projectpagina: tegels + kaarten + lijst uit de kosten. */
-export function Orders({ project }: { project: string }) {
-  const d = useOrders(project)
-  const [pick, setPick] = useState<Rubriek | null>(null)
+/** Bestellingen in een project: tegels, kaarten en de bestellijst uit de kosten. */
+export function Orders({ project, start }: { project: string; start?: Rubriek }) {
+  const s = useOrders(), p = usePoints()
+  const [pick, setPick] = useState<Rubriek | null>(start ?? null)
   const [busy, setBusy] = useState(false)
   const [adding, setAdding] = useState(false)
+  const cards = useMemo(() => bundle(s.orders ?? [], s.partners ?? [], p.flags, { project, old: true }).cards, [s.orders, s.partners, p.flags, project])
   const generate = async () => {
     setBusy(true)
     const { data, error } = await supabase.rpc('orders_generate', { p_code: project })
     setBusy(false)
-    if (error) toast(error.message, 'err'); else { toast(`${data} bestellingen bijgewerkt uit de kosten`); d.reload() }
+    if (error) toast(error.message, 'err'); else { toast(`${data} bestellingen bijgewerkt uit de kosten`); s.reload() }
   }
-  if (!d.orders) return d.error ? <ErrorBox error={d.error} /> : <Loading />
-  const tiles = orderTiles(d), rub = pick ?? firstTile(tiles)
+  if (!s.orders) return s.error ? <ErrorBox error={s.error} /> : <Loading />
+  const tiles = orderTiles(cards).filter((t) => t.key !== 'nakijken' || t.n), rub = tiles.find((t) => t.key === pick)?.key ?? firstTile(tiles)
   return (
     <div>
-      <div className="k-acts k-bar">
-        <button className="primary" disabled={busy} onClick={generate}><Icon n="refresh" />{busy ? 'Bezig…' : d.orders.length ? 'Bijwerken' : 'Bestellijst maken'}</button>
-        <button onClick={() => setAdding((a) => !a)}><Icon n="plus" />Eigen bestelling</button>
+      <Tiles small items={tiles} active={rub} onPick={setPick} label="Bestellingen" />
+      <OrderCards cards={cards.filter((c) => c.rub === rub)} rub={rub} project={project} />
+      <div className="k-acts k-bar k-below">
+        <button disabled={busy} onClick={generate}><Icon n="refresh" />{busy ? 'Bezig…' : cards.length ? 'Lijst bijwerken' : 'Bestellijst maken'}</button>
+        <button onClick={() => setAdding(true)}><Icon n="plus" />Eigen bestelling</button>
         <Help>De bestellijst komt uit de kosten van de laatste ontwerpversie. Bijwerken past enkel aan wat nog niet besteld is.</Help>
       </div>
-      {adding && <NewOrder project={project} onDone={() => { setAdding(false); d.reload() }} />}
-      <Tiles items={tiles} active={rub} onPick={setPick} label="Bestellingen" />
-      <OrderList d={d} rub={rub} project={project} />
+      {adding && <Drawer title="Eigen bestelling" icon="cart" tone="bestellen" onClose={() => setAdding(false)}><NewOrder project={project} onDone={() => { setAdding(false); s.reload() }} /></Drawer>}
     </div>
   )
 }
 
-/** De kaarten van één tegel: groot = leverancier, klein = wat, datum, bedrag en één knop. Kaart aantikken = alle gegevens. */
-export function OrderList({ d, rub, project }: { d: Data; rub: Rubriek; project?: string }) {
+const RUB: Record<Rubriek, { icon: 'cart' | 'truck' | 'box' | 'check' | 'eye'; tone: 'bestellen' | 'mails' | 'ophalen' | 'taken' | 'prijs' }> = {
+  bestellen: { icon: 'cart', tone: 'bestellen' }, onderweg: { icon: 'truck', tone: 'mails' }, ophalen: { icon: 'box', tone: 'ophalen' }, binnen: { icon: 'check', tone: 'taken' }, nakijken: { icon: 'eye', tone: 'prijs' },
+}
+
+export function OrderCards({ cards, rub, project, empty }: { cards: AnyCard[]; rub: Rubriek; project?: string; empty?: string | null }) {
+  const s = useOrders(), a = usePointActions()
   const [open, setOpen] = useState<string | null>(null)
-  const [ordering, setOrdering] = useState<string | null>(null)
+  const [form, setForm] = useState<string | null>(null)
   const [all, setAll] = useState(false)
+  const { icon, tone } = RUB[rub]
   const save = async (id: string, patch: Partial<Order>) => {
     const { error } = await supabase.from('orders').update({ ...patch, updated_at: new Date().toISOString() }).eq('id', id)
-    if (error) toast(error.message, 'err'); else { toast('Bewaard'); d.reload() }
+    if (error) toast(error.message, 'err'); else { toast('Bewaard'); s.reload() }
+    return !error
   }
   const setStatus = (o: Order, status: string) => {
     const p: Partial<Order> = { status }
     if (status === 'besteld' && !o.ordered_at) p.ordered_at = today()
     if (status === 'geleverd' && !o.delivered_at) p.delivered_at = today()
-    save(o.id, p)
+    return save(o.id, p)
   }
-  const tile = orderTiles(d).find((t) => t.key === rub)!
-  const chip = (v: string | null | undefined, late: boolean) => v && <span className={'ozv-date' + (late ? ' late' : '')}>{v.slice(8, 10)}/{v.slice(5, 7)}</span>
-  const rows = (d.orders ?? []).filter((o) => inRub(o, rub, all)).sort(RUBRIEKEN.find((r) => r.key === rub)?.sort)
-  const pr = rub === 'partner' ? partnerRows(d) : []
-
-  const card = (o: Order) => {
-    const [lbl, cls] = statusOf(o), r = rubriekOf(o), isOpen = open === o.id, form = ordering === o.id, what = whatOf(o)
-    const date = r === 'bestellen' ? o.order_by ?? o.needed_by : r === 'binnen' ? o.delivered_at : o.expected_at ?? o.needed_by
-    const plain = ['Te bestellen', 'Besteld', 'Binnen', 'Opgehaald'].includes(lbl)
-    return (
-      <li key={o.id} className={'ozv-item' + (isOpen || form ? ' open' : '')}>
-        <div className="ozv-top">
-          <button className="ozv-head" aria-expanded={isOpen} onClick={() => { setOrdering(null); setOpen(isOpen ? null : o.id) }}>
-            <span className="ozv-ico"><Icon n={tile.icon} /></span>
-            <span className="ozv-txt"><b>{o.supplier}</b><span>{what.main}</span>{(!project || !plain) && <span className={'ozv-who' + (cls === 'bad' ? ' bad-text' : '')}>{[plain ? null : lbl, project ? null : o.client_name ?? o.project_code].filter(Boolean).join(' · ')}</span>}</span>
-            {chip(date, cls === 'bad')}
-          </button>
-          <div className="ozv-foot">
-            <b>{o.amount != null ? fmtEur(o.amount) : ''}</b>
-            {r === 'bestellen' ? <button className="ozv-btn" aria-expanded={form} onClick={() => { setOpen(null); setOrdering(form ? null : o.id) }}>{!form && <Icon n="check" w={2.4} />}{form ? 'Sluiten' : 'Besteld'}</button>
-              : r === 'ophalen' || r === 'onderweg' ? <button className="ozv-btn" onClick={() => setStatus(o, 'geleverd')}><Icon n="check" w={2.4} />{how(o) === 'levering' ? 'Geleverd' : 'Opgehaald'}</button>
-              : <button className="ozv-btn" onClick={() => setOpen(isOpen ? null : o.id)}>{isOpen ? 'Sluiten' : 'Bekijken'}</button>}
-          </div>
-        </div>
-        {form && <OrderedForm o={o} onCancel={() => setOrdering(null)} onSave={(pt) => { setOrdering(null); save(o.id, { status: 'besteld', ordered_at: o.ordered_at ?? today(), ...pt }) }} />}
-        {isOpen && <>
-          <dl className="k-facts">
-            {!project && <div><dt>Project</dt><dd><Link to={`/projecten/${o.project_code}?tab=bestellingen`}>{o.client_name ?? o.project_code}</Link></dd></div>}
-            <div><dt>Nodig op</dt><dd>{dd(o.needed_by)}</dd>{o.needed_src && <small>{o.needed_src}{o.ok_until ? `, mag tot ${dd(o.ok_until)}` : ''}</small>}</div>
-            {r === 'bestellen' ? <div><dt>Bestellen vóór</dt><dd>{dd(o.order_by)}</dd>{o.order_by_last && <small>uiterlijk {dd(o.order_by_last)}</small>}</div>
-              : r === 'binnen' ? <div><dt>Binnen op</dt><dd>{dd(o.delivered_at)}</dd></div>
-              : <div><dt>{how(o) === 'levering' ? 'Verwacht' : 'Klaar op'}</dt><dd>{dd(o.expected_at)}</dd>{o.expected_at && o.expected_src && <small>{o.expected_src}</small>}</div>}
-            {what.sub && <div><dt>Soort</dt><dd>{what.sub}</dd></div>}
-          </dl>
-          <OrderDetail o={o} onSave={(pt) => save(o.id, pt)} onStatus={(st) => setStatus(o, st)} />
-        </>}
-      </li>
-    )
+  /** meteen klaar, met "Ongedaan maken" */
+  const inside = async (o: Order, c: OrderCard) => {
+    const pk = c.news.filter((f) => f.kind === 'ophalen' && f.ref).map((f) => f.ref!)
+    const pickups = (done: boolean) => (pk.length ? supabase.from('pickups').update({ done_at: done ? new Date().toISOString() : null, done_by: done ? 'Olivier' : null }).in('id', pk).then(() => undefined) : undefined)
+    if (!(await setStatus(o, 'geleverd'))) return
+    await pickups(true)
+    a.show(how(o) === 'levering' ? 'Geleverd' : 'Opgehaald', () => { save(o.id, { status: o.status, delivered_at: o.delivered_at }); pickups(false) })
   }
-
-  /** Productie bij de partner: wat de partner bestelt en wanneer je ophaalt; Openen = projectpagina, Productie. */
-  const partnerCard = ({ po, subs }: { po: PartnerOrder; subs: Order[] }) => {
-    const [lbl, cls] = partnerStatus(po), k = 'po:' + po.project_code + po.partner, isOpen = open === k
-    const amount = subs.reduce((t, o) => t + Number(o.amount ?? 0), 0)
-    return (
-      <li key={k} className={'ozv-item' + (isOpen ? ' open' : '')}>
-        <div className="ozv-top">
-          <button className="ozv-head" aria-expanded={isOpen} onClick={() => setOpen(isOpen ? null : k)}>
-            <span className="ozv-ico"><Icon n="saw" /></span>
-            <span className="ozv-txt"><b>{po.partner}</b><span>{lbl}</span>{!project && <span className="ozv-who">{subs[0]?.client_name ?? po.project_code}</span>}</span>
-            {chip(po.picked_up_at?.slice(0, 10) ?? po.pickup_date, cls === 'bad')}
-          </button>
-          <div className="ozv-foot"><b>{amount ? fmtEur(amount) : ''}</b><Link className="ozv-btn" to={`/projecten/${po.project_code}?tab=productie`}>Openen</Link></div>
-        </div>
-        {isOpen && (
-          <div className="table-wrap"><table>
-            <thead><tr><th>Leverancier</th><th>Wat</th><th>Status</th><th className="num">Bedrag</th></tr></thead>
-            <tbody>{subs.map((o) => <tr key={o.id}><td>{o.supplier}</td><td>{o.items_text ?? whatOf(o).main}</td><td>{subStatus(o)}</td><td className="num">{fmtEur(o.amount)}</td></tr>)}</tbody>
-          </table></div>
-        )}
-      </li>
-    )
+  const close = () => { setOpen(null); setForm(null) }
+  const row = (c: AnyCard) => {
+    const show = () => { setForm(null); setOpen(c.id) }
+    if (c.kind === 'pickup') return <Card key={c.id} icon="box" tone={tone} big={c.f.title} sub={c.f.detail} who={!project && c.f.client_name} date={c.f.due_date && dateText(c.f.due_date)} late={isLate(c)} onOpen={show} action={a.main(c.f)} />
+    if (c.kind === 'loose') { const one = c.card.items.length === 1 ? c.card.items[0].f : null; return <Card key={c.id} icon={icon} tone={tone} big={c.card.big} sub={c.card.sub} who={!project && c.card.client} date={c.card.due && dateText(c.card.due)} late={c.card.late} onOpen={show} action={one ? a.main(one, show) : <button className="ozv-btn" onClick={show}>Bekijken</button>} /> }
+    if (c.kind === 'partner') {
+      const [lbl, cls] = partnerStatus(c.po)
+      return <Card key={c.id} icon="saw" tone={tone} big={c.po.partner} sub={<span className={cls === 'bad' ? 'bad-text' : ''}>{lbl}</span>} who={!project && (c.client ?? c.po.project_code)} date={c.date && dateText(c.date)} late={c.bad} amount={c.amount ? fmtEur(c.amount) : null} onOpen={show}
+        action={<Link className="ozv-btn" to={`/projecten/${c.po.project_code}?tab=productie`}>Openen</Link>} />
+    }
+    const o = c.orders[0], [lbl, cls] = statusOf(o), what = [...new Set(c.orders.map((x) => whatOf(x).main))].join(' · ')
+    const plain = ['Te bestellen', 'Besteld', 'Bevestigd', 'Binnen', 'Opgehaald'].includes(lbl), one = c.orders.length === 1
+    return <Card key={c.id} icon={icon} tone={tone} big={c.name} sub={what} dot={c.news.length || undefined} date={c.date && dateText(c.date)} late={isLate(c)} amount={c.amount != null ? fmtEur(c.amount) : null} onOpen={show}
+      who={<>{!plain && <span className={cls === 'bad' ? 'bad-text' : ''}>{lbl}</span>}{!plain && !project && ' · '}{!project && (c.client ?? c.project)}</>}
+      action={!one ? <button className="ozv-btn" onClick={show}>Bekijken</button>
+        : rub === 'bestellen' ? <button className="ozv-btn" onClick={() => { setOpen(c.id); setForm(o.id) }}><Icon n="check" w={2.4} />Besteld</button>
+        : rub === 'binnen' ? <button className="ozv-btn" onClick={show}>Bekijken</button>
+        : <button className="ozv-btn" onClick={() => inside(o, c)}><Icon n="check" w={2.4} />{how(o) === 'levering' ? 'Geleverd' : 'Opgehaald'}</button>} />
   }
-
+  const c = cards.find((x) => x.id === open)
+  // "binnen": op de pagina Bestellen de laatste 14 dagen, de rest op vraag
+  const older = rub === 'binnen' && all && !project ? bundle(s.orders ?? [], [], [], { old: true }).cards.filter((x) => x.rub === 'binnen') : cards
+  const cur = c ?? older.find((x) => x.id === open)
   return (
-    <div className="inko">
-      <ErrorBox error={d.error} />
-      <ul className={`ozv-list flush c-${tile.tone}`} aria-label={tile.label}>
-        {rub === 'partner' ? pr.map(partnerCard) : rows.map(card)}
-        {!(rub === 'partner' ? pr : rows).length && <li className="ozv-empty"><Icon n="check" w={2.4} />{rub === 'binnen' ? 'Niets de laatste 14 dagen' : 'Klaar'}</li>}
+    <>
+      <ul className={`ozv-list flush c-${tone}`}>
+        {older.map(row)}
+        {!older.length && empty !== null && <li className="ozv-empty"><Icon n="check" w={2.4} />{empty ?? 'Klaar'}</li>}
       </ul>
-      {rub === 'binnen' && <button className="k-more" onClick={() => setAll(!all)}>{all ? 'Enkel de laatste 14 dagen' : 'Ook oudere en geannuleerde'}</button>}
-    </div>
+      {rub === 'binnen' && !project && <button className="k-more" onClick={() => setAll(!all)}>{all ? 'Enkel de laatste 14 dagen' : 'Ook oudere'}</button>}
+      {cur?.kind === 'order' && <Drawer wide title={cur.name} sub={<>{!project && <Link to={`/projecten/${cur.project}`}>{cur.client ?? cur.project}</Link>}{!project && ' · '}{statusOf(cur.orders[0])[0]}</>} icon={icon} tone={tone} onClose={close}>
+        <OrderPanel c={cur} form={form} setForm={setForm} a={a} save={save} setStatus={setStatus} />
+      </Drawer>}
+      {cur?.kind === 'partner' && <Drawer wide title={cur.po.partner} sub={partnerStatus(cur.po)[0]} icon="saw" tone={tone} onClose={close}>
+        <div className="table-wrap"><table>
+          <thead><tr><th>Leverancier</th><th>Wat</th><th>Status</th><th className="num">Bedrag</th></tr></thead>
+          <tbody>{cur.subs.map((o) => <tr key={o.id}><td>{o.supplier}</td><td>{o.items_text ?? whatOf(o).main}</td><td>{subStatus(o)}</td><td className="num">{fmtEur(o.amount)}</td></tr>)}</tbody>
+        </table></div>
+      </Drawer>}
+      {cur?.kind === 'pickup' && <Drawer title={cur.f.title} sub={cur.f.client_name} icon="box" tone={tone} onClose={close}><PointLines list={[cur.f]} a={a} /><div className="k-acts">{a.main(cur.f)}</div></Drawer>}
+      {cur?.kind === 'loose' && <Drawer title={cur.card.big} sub={cur.card.client} icon={icon} tone={tone} onClose={close}><PointLines list={cur.card.items.map((x) => x.f)} a={a} /></Drawer>}
+      {a.el}
+    </>
+  )
+}
+
+/** Alles over één leverancier in één project: wat er nieuw is, dan elke bestelling. */
+function OrderPanel({ c, form, setForm, a, save, setStatus }: { c: OrderCard; form: string | null; setForm: (v: string | null) => void; a: ReturnType<typeof usePointActions>; save: (id: string, p: Partial<Order>) => Promise<boolean>; setStatus: (o: Order, st: string) => void }) {
+  return (
+    <>
+      {c.news.length > 0 && <section className="k-news"><h3>Nieuw</h3><PointLines list={[...c.news].sort((x, y) => newsTitle(x).localeCompare(newsTitle(y)))} a={a} /></section>}
+      {c.orders.map((o) => (
+        <section key={o.id} className="op-order">
+          {c.orders.length > 1 && <h3>{o.supplier}{o.reference ? ` ${o.reference}` : ''} <small className="muted">{statusOf(o)[0]}</small></h3>}
+          {o.status === 'te bestellen' && (form === o.id
+            ? <OrderedForm o={o} onCancel={() => setForm(null)} onSave={(pt) => { setForm(null); save(o.id, { status: 'besteld', ordered_at: o.ordered_at ?? today(), ...pt }) }} />
+            : <button className="primary" onClick={() => setForm(o.id)}><Icon n="check" w={2.4} />Besteld</button>)}
+          <OrderDetail o={o} onSave={(pt) => { save(o.id, pt) }} onStatus={(st) => setStatus(o, st)} />
+        </section>
+      ))}
+    </>
   )
 }
 
@@ -282,8 +161,7 @@ function NewOrder({ project, onDone }: { project: string; onDone: () => void }) 
     else { toast('Bestelling toegevoegd'); onDone() }
   }
   return (
-    <div className="order-row open"><div className="order-detail">
-      <p className="muted small">Een bestelling die niet uit de kosten komt, bv. toestellen of sanitair.</p>
+    <div className="order-detail">
       <div className="order-fields">
         <label>Leverancier<input value={f.supplier} onChange={set('supplier')} list="order-suppliers" /></label>
         <label>Status<select value={f.status} onChange={set('status')}>{STATUSES.slice(0, 4).map((s) => <option key={s}>{s}</option>)}</select></label>
@@ -295,7 +173,7 @@ function NewOrder({ project, onDone }: { project: string; onDone: () => void }) 
       </div>
       <SupplierList />
       <button className="primary" onClick={save}>Toevoegen</button>
-    </div></div>
+    </div>
   )
 }
 function SupplierList() {

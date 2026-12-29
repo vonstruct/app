@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { Icon } from './icons'
+import { Drawer } from './kit'
 import { supabase } from './supabase'
 
 /** Mails uit info@ en olivier@ (tabel mail_messages, gevuld door Edge Function mail-sync). Per project, of de hele inbox. */
@@ -16,57 +17,60 @@ const fmt = (iso: string) => {
   return today ? d.toLocaleTimeString('nl-BE', { hour: '2-digit', minute: '2-digit' }) : d.toLocaleDateString('nl-BE', { day: 'numeric', month: 'short' })
 }
 const hasProposal = (m: MailRow) => !!m.proposal_status && m.proposal_status !== 'mislukt'
+const whoOf = (m: MailRow) => (m.direction === 'in' ? (m.party_name ?? m.from_name ?? m.from_email) : `aan ${m.party_name ?? m.to_names?.[0] ?? m.to_emails?.[0] ?? '?'}`)
 const waiting = (m: MailRow) => m.direction === 'in' && !!m.needs_reply && !m.replied && !m.dismissed_at && !hasProposal(m)
 
-function MailItem({ m, open, onToggle, onChanged, showProject }: { m: MailRow; open: boolean; onToggle: () => void; onChanged: () => void; showProject: boolean }) {
+/** Eén mail lezen en beantwoorden (paneel rechts, overal hetzelfde). */
+export function MailBody({ id, row, onDone, onChanged }: { id: string; row?: MailRow; onDone?: () => void; onChanged?: () => void }) {
+  const [m, setM] = useState<(MailRow & { body_text?: string | null }) | null>(row ?? null)
   const [body, setBody] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [note, setNote] = useState<string | null>(null)
   useEffect(() => {
-    if (open && body === null) supabase.from('mail_messages').select('body_text').eq('id', m.id).single().then(({ data }) => setBody((data as { body_text: string | null } | null)?.body_text ?? ''))
-  }, [open, body, m.id])
-  const who = m.direction === 'in' ? (m.party_name ?? m.from_name ?? m.from_email) : `aan ${m.party_name ?? m.to_names?.[0] ?? m.to_emails?.[0] ?? '?'}`
+    if (!row) supabase.from('app_mail_messages').select('*').eq('id', id).maybeSingle().then(({ data }) => setM(data as MailRow | null))
+    supabase.from('mail_messages').select('body_text').eq('id', id).maybeSingle().then(({ data }) => setBody((data as { body_text: string | null } | null)?.body_text ?? ''))
+  }, [id, row])
   const propose = async () => {
     setBusy(true); setNote(null)
-    const { data, error } = await supabase.functions.invoke('von', { body: { message: `Stel een antwoord voor op de mail met id ${m.id}. Lees eerst het gesprek met mail_thread, en maak dan het voorstel met propose_mail_reply. Antwoord daarna in één zin.` } })
+    const { data, error } = await supabase.functions.invoke('von', { body: { message: `Stel een antwoord voor op de mail met id ${id}. Lees eerst het gesprek met mail_thread, en maak dan het voorstel met propose_mail_reply. Antwoord daarna in één zin.` } })
     setBusy(false)
     setNote(error ? 'VON kon geen voorstel maken.' : ((data as { answer?: string } | null)?.answer ?? 'Voorstel gemaakt.'))
-    onChanged()
+    onChanged?.()
   }
-  const dismiss = async () => { await supabase.from('mail_messages').update({ dismissed_at: new Date().toISOString() }).eq('id', m.id); onChanged() }
+  const dismiss = async () => { if (onDone) return onDone(); await supabase.from('mail_messages').update({ dismissed_at: new Date().toISOString() }).eq('id', id); onChanged?.() }
   return (
-    <li className={'ml-item' + (waiting(m) ? ' wait' : '') + (m.urgency === 1 && waiting(m) ? ' urgent' : '') + (open ? ' open' : '')}>
-      <button className="ml-row" onClick={onToggle}>
+    <div className="mb">
+      {m && <><h3>{m.subject ?? '(zonder onderwerp)'}</h3>
+        <p className="muted">{m.direction === 'in' ? `${m.from_name ?? ''} <${m.from_email}>` : `Aan ${(m.to_emails ?? []).join(', ')}`} · {new Date(m.at).toLocaleString('nl-BE', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })}
+          {m.project_code && (m.project_code.startsWith('gewist:') ? ' · gewist project' : <> · <Link to={`/projecten/${encodeURIComponent(m.project_code)}`}>{m.project_code}</Link></>)}</p>
+        {m.summary && <p className="mb-sum">{m.summary}</p>}</>}
+      <div className="k-acts">
+        {(!m || m.direction === 'in') && <button className="primary" disabled={busy} onClick={propose}><Icon n="von" />{busy ? 'VON schrijft…' : 'Antwoord laten voorstellen'}</button>}
+        {m?.web_link && <a className="btn-plain" href={m.web_link} target="_blank" rel="noreferrer">Outlook</a>}
+        {(onDone || (m && waiting(m))) && <button onClick={dismiss}>Geen antwoord nodig</button>}
+      </div>
+      {note && <p className="notice">{note} <Link to="/von">Naar het voorstel</Link></p>}
+      <pre className="ml-text">{body ?? 'Laden…'}</pre>
+    </div>
+  )
+}
+
+function MailItem({ m, onOpen }: { m: MailRow; onOpen: () => void }) {
+  return (
+    <li className={'ml-item' + (waiting(m) ? ' wait' : '')}>
+      <button className="ml-row" onClick={onOpen}>
         <span className={'ovn-ico ' + (m.direction === 'in' ? 'c-mails' : 'c-taken')} title={m.direction === 'in' ? 'ontvangen' : 'verzonden'}><Icon n={m.direction === 'in' ? 'mail' : 'link'} /></span>
         <span className="ml-main">
-          <span className="ml-top"><strong>{who}</strong>{m.party_kind && <span className="ml-kind">{m.party_kind}</span>}<span className="ml-subj">{m.subject ?? '(zonder onderwerp)'}</span>{m.has_attachments && <span title="bijlage" className="muted small">bijlage</span>}</span>
+          <span className="ml-top"><strong>{whoOf(m)}</strong><span className="ml-subj">{m.subject ?? '(zonder onderwerp)'}</span></span>
           <span className="muted small">{m.summary ?? m.snippet}</span>
         </span>
         <span className="ml-side">
           <span className="muted small">{fmt(m.at)}</span>
           {m.direction === 'in' && m.replied ? <span className="chip ok">beantwoord</span>
-            : m.proposal_status === 'voorstel' ? <Link to="/von" className="chip gold" onClick={(e) => e.stopPropagation()}>voorstel klaar</Link>
-            : m.proposal_status === 'uitgevoerd' ? <span className="chip ok">✓ antwoord verstuurd of concept</span>
-            : waiting(m) ? <span className="chip warn">wacht op antwoord</span> : null}
+            : m.proposal_status === 'voorstel' ? <span className="chip gold">voorstel klaar</span>
+            : waiting(m) ? <span className="chip warn">antwoorden</span> : null}
         </span>
       </button>
-      {open && (
-        <div className="ml-body">
-          <p className="muted small">
-            {m.direction === 'in' ? `Van ${m.from_name ?? ''} <${m.from_email}>` : `Aan ${(m.to_emails ?? []).join(', ')}`} · {new Date(m.at).toLocaleString('nl-BE')} · mailbox {m.mailbox}
-            {showProject && m.project_code && (m.project_code.startsWith('gewist:')
-              ? <span className="muted"> · gewist project</span>
-              : <> · <Link to={`/projecten/${encodeURIComponent(m.project_code)}`}>{m.project_code}</Link></>)}
-          </p>
-          <pre className="ml-text">{body ?? 'Laden…'}</pre>
-          <div className="toolbar">
-            {m.direction === 'in' && <button className="primary" disabled={busy} onClick={propose}>{busy ? 'VON schrijft…' : 'Antwoord laten voorstellen'}</button>}
-            {m.web_link && <a className="btn-plain" href={m.web_link} target="_blank" rel="noreferrer">Openen in Outlook</a>}
-            {waiting(m) && <button className="link" onClick={dismiss}>Geen antwoord nodig</button>}
-          </div>
-          {note && <p className="notice small">{note} <Link to="/von">Naar de voorstellen →</Link></p>}
-        </div>
-      )}
     </li>
   )
 }
@@ -95,6 +99,7 @@ export function MailList({ project, focus, title, limit = 40 }: { project?: stri
   }, [project, filter, search, bulk, limit, focus])
   useEffect(() => { const t = setTimeout(load, search ? 300 : 0); return () => clearTimeout(t) }, [load, search])
 
+  const cur = rows?.find((m) => m.id === open)
   return (
     <div className="panel mail-list">
       <div className="ml-head">
@@ -111,9 +116,10 @@ export function MailList({ project, focus, title, limit = 40 }: { project?: stri
         <p className="muted small">{filter === 'wacht' ? 'Niets wacht op antwoord.' : project ? 'Nog geen mails gekoppeld aan dit project (op e-mailadres van de klant of projectcode in het onderwerp).' : 'Geen mails.'}</p>
       ) : (
         <ul className="ml">
-          {rows.map((m) => <MailItem key={m.id} m={m} open={open === m.id} onToggle={() => setOpen(open === m.id ? null : m.id)} onChanged={load} showProject={!project} />)}
+          {rows.map((m) => <MailItem key={m.id} m={m} onOpen={() => setOpen(m.id)} />)}
         </ul>
       )}
+      {cur && <Drawer title={whoOf(cur) ?? 'Mail'} icon="mail" tone="mails" wide onClose={() => setOpen(null)}><MailBody key={cur.id} id={cur.id} row={cur} onChanged={load} /></Drawer>}
     </div>
   )
 }

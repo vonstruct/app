@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useState } from 'react'
-import { Link, useParams, useSearchParams } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
 import { toast } from '../../../core/toast'
 import { supabase } from '../../../core/supabase'
 import { useQuery } from '../../../core/useQuery'
@@ -373,9 +373,8 @@ export function CostLines({ dvId, cats, title, onlyExtra }: { dvId: string; cats
  * Projectkosten: totaal per rubriek; elke rubriek klapt open met haar regels (9/11/2026, Olivier: "elke rubriek kunnen uitklappen").
  * Met ?focus=prijzen klappen de rubrieken met artikels zonder prijs vanzelf open.
  */
-export function Projectkosten({ dvId }: { dvId: string }) {
-  const { code = '' } = useParams()
-  const [params, setParams] = useSearchParams()
+export function Projectkosten({ dvId, onRubriek }: { dvId: string; onRubriek?: (tab: string) => void }) {
+  const [params] = useSearchParams()
   const q = useLines(dvId)
   const st = useQuery<Status>(() => supabase.from('design_versions').select('cost_status, cost_at').eq('id', dvId).single(), [dvId])
   const [msg, setMsg] = useState<string | null>(null)
@@ -399,9 +398,7 @@ export function Projectkosten({ dvId }: { dvId: string }) {
     <>
       <ErrorBox error={q.error} />
       <p className="muted">
-        Kostprijsberekening: {(st.data?.cost_status ?? 'nog niet berekend').replace(/(\d+(?:\.\d+)?) EUR/, (_, n: string) => fmtEur(Number(n)))}. Klik op een rubriek om ze open te klappen.
-        Groepen, marges en offerte: <Link to={`/projecten/${encodeURIComponent(code)}?tab=kost`}>Ontwerp › Kostprijs</Link>.
-        Prijslijsten raadplegen: <Link to="/regels?sectie=Prijzen">Rekenregels › Prijzen</Link>.
+        {(st.data?.cost_status ?? 'nog niet berekend').replace(/(\d+(?:\.\d+)?) EUR/, (_, n: string) => fmtEur(Number(n)))}. <Link to="/regels?sectie=Prijzen">Prijslijsten</Link>
       </p>
       {msg && <p className="notice">{msg}</p>}
       <div className="toolbar">
@@ -426,8 +423,8 @@ export function Projectkosten({ dvId }: { dvId: string }) {
                   <tr className={isOpen ? 'cost-row open' : 'cost-row'} onClick={() => toggle(r.cat)}>
                     <td>
                       <button className="link cost-toggle" aria-expanded={isOpen} onClick={(e) => { e.stopPropagation(); toggle(r.cat) }}>{isOpen ? '▾' : '▸'} {r.cat}</button>
-                      {r.tab && (
-                        <button className="link small muted cost-tab" title="Naar het tabblad van deze rubriek" onClick={(e) => { e.stopPropagation(); setParams({ tab: r.tab }, { replace: true }) }}>tabblad ›</button>
+                      {r.tab && onRubriek && (
+                        <button className="link small muted cost-tab" title="Alles van deze rubriek: tekening, formaten, keuzes" onClick={(e) => { e.stopPropagation(); onRubriek(r.tab) }}>details ›</button>
                       )}
                     </td>
                     <td className="num">{r.ls.length}</td>

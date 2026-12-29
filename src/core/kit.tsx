@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import { Link } from 'react-router'
 import { Icon, type IconName } from './icons'
 
@@ -68,3 +69,42 @@ export function IconBtn({ icon, label, href, onClick, on, newTab }: { icon: Icon
 }
 
 export const Empty = ({ children = 'Klaar' }: { children?: ReactNode }) => <div className="ozv-empty k-empty c-ophalen"><Icon n="check" w={2.4} />{children}</div>
+
+/**
+ * Paneel rechts (gsm: volledig scherm): zo opent elke kaart in de app. Sluiten met het kruisje, Escape of naast het paneel klikken.
+ */
+export function Drawer({ title, sub, icon, tone = 'klant', wide, onClose, children }: { title: ReactNode; sub?: ReactNode; icon: IconName; tone?: Tone; wide?: boolean; onClose: () => void; children: ReactNode }) {
+  const box = useRef<HTMLElement>(null), close = useRef(onClose)
+  close.current = onClose
+  useEffect(() => {
+    const before = document.activeElement as HTMLElement | null
+    box.current?.focus()
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') close.current() }
+    document.addEventListener('keydown', key)
+    document.body.classList.add('has-drawer')
+    return () => { document.removeEventListener('keydown', key); document.body.classList.remove('has-drawer'); before?.focus?.() }
+  }, [])
+  return createPortal(
+    <div className="k-drawer skin" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose() }}>
+      <aside ref={box} tabIndex={-1} role="dialog" aria-modal="true" aria-label={typeof title === 'string' ? title : 'Details'} className={`k-panel c-${tone}` + (wide ? ' wide' : '')}>
+        <header><span className="ozv-ico"><Icon n={icon} /></span><div><h2>{title}</h2>{sub && <p>{sub}</p>}</div><button type="button" className="k-round" aria-label="Sluiten" onClick={onClose}><Icon n="close" w={2.2} /></button></header>
+        <div className="k-pbody">{children}</div>
+      </aside>
+    </div>, document.body)
+}
+
+/** Een kaart: groot = van wie, klein = wat, datum, één knop. Aantikken opent het paneel. */
+export function Card({ icon, tone, big, sub, who, date, late, amount, dot, onOpen, action }: { icon: IconName; tone?: Tone; big: ReactNode; sub?: ReactNode; who?: ReactNode; date?: string | null; late?: boolean; amount?: ReactNode; dot?: number; onOpen: () => void; action?: ReactNode }) {
+  return (
+    <li className={'ozv-item' + (tone ? ` c-${tone}` : '')}>
+      <div className="ozv-top">
+        <button type="button" className="ozv-head" onClick={onOpen}>
+          <span className="ozv-ico"><Icon n={icon} />{!!dot && <i className="k-dot" title={`${dot} nieuw`}>{dot}</i>}</span>
+          <span className="ozv-txt"><b>{big}</b>{sub && <span>{sub}</span>}{who && <span className="ozv-who">{who}</span>}</span>
+          {(date || late) && <span className={'ozv-date' + (late ? ' late' : '')}>{date ?? 'nu'}</span>}
+        </button>
+        {(amount || action) && <div className="ozv-foot">{amount && <b>{amount}</b>}{action}</div>}
+      </div>
+    </li>
+  )
+}
