@@ -20,6 +20,7 @@ export const actionFor = (f: Flag): { to: string; label: string } => {
   switch (f.kind) {
     case 'taak': return { to: f.link ?? proj, label: 'Openen' }
     case 'inkoop_docs': return { to: '/bestellingen?tab=mailbox', label: 'Nakijken' }
+    case 'ophalen': return { to: '/overzicht?v=ophalen', label: 'Openen' }
     case 'levertijd': return { to: `${proj}?tab=bestellingen`, label: 'Levertijd invullen' }
     case 'prijzen': return { to: `${proj}?tab=kost&focus=prijzen`, label: 'Prijzen invullen' }
     case 'kosten': return { to: `${proj}?tab=kost`, label: 'Kosten bekijken' }
@@ -66,7 +67,7 @@ export const actionFor = (f: Flag): { to: string; label: string } => {
   }
 }
 
-export const cleanTitle = (f: Flag) => f.title.replace(/^VON stelt voor:\s*/, '').replace(/^Wacht op antwoord:\s*/, '')
+export const cleanTitle = (f: Flag) => (f.kind === 'ophalen' ? 'Ophalen bij ' + f.title : f.title).replace(/^VON stelt voor:\s*/, '').replace(/^Wacht op antwoord:\s*/, '')
 export const keyOf = (f: { kind: string; ref: string | null; project_code: string | null; title: string }) => `${f.kind}:${f.ref ?? f.project_code ?? f.title}`
 
 export const isoToday = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Brussels' })

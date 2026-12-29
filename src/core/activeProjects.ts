@@ -44,7 +44,3 @@ export function useActiveProjects() {
   }, [])
   return { ...s, reload: load }
 }
-
-/** Hoeveel punten er bij een project op jou wachten (zonder voorstellen van VON en zonder "ter info"). */
-export const openPoints = (items: { project_code: string | null; category: string; kind: string; prio: number }[] | undefined, code: string) =>
-  (items ?? []).filter((f) => f.project_code === code && f.category !== 'systeem' && f.kind !== 'von_voorstel' && f.prio < 3).length

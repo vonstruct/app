@@ -41,6 +41,8 @@ const today = [
   f({ prio: 2, kind: 'factuur', project_code: '209903', title: 'Voorschot te factureren', detail: '30 % van de offerte', category: 'facturen' }),
   f({ prio: 2, kind: 'datums', project_code: '209901', title: 'Datum ontbreekt: plaatsing of deadline', category: 'planning' }),
   f({ prio: 3, kind: 'stuklijst_opm', project_code: '209901', last_version: 3, title: '3 opmerkingen in de stuklijst', detail: 'Even nakijken of het klopt', category: 'kwaliteit' }),
+  f({ prio: 2, kind: 'ophalen', ref: 'pk1', title: 'Kitwinkel Voorbeeld', detail: 'PostNL-punt', category: 'bestellingen', due_date: day(6) }),
+  f({ prio: 2, kind: 'ophalen', project_code: '209901', ref: 'pk2', title: 'Glas Voorbeeld', detail: 'spiegel', category: 'bestellingen', client_name: 'Jan Peeters' }),
   f({ prio: 2, kind: 'backup', title: 'Back-up ouder dan 36 uur', category: 'systeem' }),
 ]
 const proposals = [

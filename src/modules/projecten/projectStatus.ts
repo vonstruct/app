@@ -39,7 +39,7 @@ const AREA: Record<string, string> = {
   survey_nieuw: 'aanvraag', survey_open: 'aanvraag',
   prijzen: 'ontwerp', kosten: 'ontwerp', stuklijst_fout: 'ontwerp', stuklijst_opm: 'ontwerp', optimalisatie: 'ontwerp',
   offerte: 'offerte', poort: 'offerte',
-  factuur: 'voorbereiding', aankoopfactuur: 'voorbereiding', levertijd: 'voorbereiding', bestelling: 'voorbereiding', inkoop_docs: 'voorbereiding',
+  factuur: 'voorbereiding', aankoopfactuur: 'voorbereiding', levertijd: 'voorbereiding', bestelling: 'voorbereiding', ophalen: 'voorbereiding', inkoop_docs: 'voorbereiding',
   partner: 'productie',
   opdracht: 'plaatsing', planning: 'plaatsing', oplevering: 'plaatsing', werkpunt: 'plaatsing', garantie: 'plaatsing', review: 'plaatsing', nacalculatie: 'plaatsing',
   mail_antwoord: 'dossier', mail: 'dossier',

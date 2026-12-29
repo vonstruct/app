@@ -70,3 +70,5 @@ export function useToday<T = unknown>() {
 export const todaySince = (t: number) => (state.data && loadedAt >= t ? state.data : null)
 /** Seintje als er een nieuwe lijst is (projectpagina). */
 export const onToday = (f: (d: TodaySnapshot) => void) => { const g = (s: State) => { if (s.data) f(s.data) }; subs.add(g); return () => { subs.delete(g) } }
+/** Punten over de app zelf (back-up, sleutels, geplande taken): die staan bij Beheer, niet op het Overzicht. */
+export const isSystem = (f: { category: string; kind: string }) => f.category === 'systeem' && f.kind !== 'leverancier' && f.kind !== 'partner_email'

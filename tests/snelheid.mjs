@@ -47,25 +47,26 @@ async function open(today) {
   const seen = async (sel, timeout = 8000) => page.waitForSelector(sel, { timeout }).then(() => Date.now() - t0, () => null)
   return { page, seen, calls, close: () => ctx.close() }
 }
-const TILES = '.oz-list', AGENDA = '.oz-ev', FAIL = 'text=De lijst kon niet laden'
+const TILES = '.ozv-list', CLIENTS = '.ozv-client', FAIL = 'text=De lijst kon niet laden'
 
 let s = await open(() => ({ ms: 150, status: 200 }))
 let ms = await s.seen(TILES)
 check(ms !== null && ms < MAX_MS, `Overzicht zichtbaar na ${ms} ms (grens ${MAX_MS} ms)`)
-// een eigen taak afvinken: los in de lijst of in de regel "Taken"
-const bundle = s.page.locator('.oz-list > li', { has: s.page.locator('.oz-who', { hasText: /^Taken$/ }) }).locator('.oz-btn').first()
-if (await bundle.count()) await bundle.click()
-const taskBtn = s.page.locator('.oz-list .oz-btn', { hasText: /^Klaar$/ }).first()
-if (await taskBtn.count()) {
-  await taskBtn.click()
+// iets afvinken: de tegel Ophalen, eerste kaart
+await s.page.locator('.ozv-tile', { hasText: 'Ophalen' }).click()
+const doneBtn = s.page.locator('.ozv-list .ozv-btn', { hasText: /^Opgehaald$/ }).first()
+if (await doneBtn.count()) {
+  const before = await s.page.locator('.ozv-item').count()
+  await doneBtn.click()
   await s.page.waitForTimeout(2500)
   check(s.calls.includes('POST today_refresh'), 'na een wijziging wordt de lijst vernieuwd')
-} else check(false, 'geen taak gevonden om af te vinken')
+  check(await s.page.locator('.ozv-item').count() === before - 1 && await s.page.locator('.vd-toast', { hasText: 'Ongedaan maken' }).count() === 1, 'afgevinkte kaart verdwijnt, met Ongedaan maken')
+} else check(false, 'geen kaart gevonden om af te vinken')
 await s.close()
 
 s = await open(() => ({ ms: 5000, status: 200 }))
-ms = await s.seen(AGENDA, 4500)
-check(ms !== null, `agenda wacht niet op een trage lijst (${ms} ms)`)
+ms = await s.seen(CLIENTS, 4500)
+check(ms !== null, `klanten wachten niet op een trage lijst (${ms} ms)`)
 await s.close()
 
 s = await open((n) => (n === 1 ? { ms: 100, status: 500 } : { ms: 100, status: 200 }))

@@ -1,8 +1,7 @@
 import { useEffect, useState } from 'react'
-import { Link, NavLink, Outlet, useLocation } from 'react-router'
-import { modules } from '../modules/registry'
-import { startToday, useToday } from './today'
-import { openPoints, useActiveProjects } from './activeProjects'
+import { Link, Outlet, useLocation } from 'react-router'
+import { isSystem, startToday, useToday } from './today'
+import { Icon, type IconName } from './icons'
 import logo from '../assets/vonstruct-logo.webp'
 import { Von } from './Von'
 import { SearchButton } from './Search'
@@ -22,38 +21,28 @@ function useWide() {
 }
 type Item = { prio: number; kind: string; category: string; project_code: string | null }
 
-const TAB_ICON: Record<string, string> = {
-  controltower: 'M4 5h16M4 5v14h16V5M4 10h16M10 10v9M15 10v9',
-  inkoop: 'M3 4h2.5l2.2 10.2a1.5 1.5 0 0 0 1.5 1.2h8.6a1.5 1.5 0 0 0 1.5-1.2L21 7H6.2M10 20a1 1 0 1 0 0-2 1 1 0 0 0 0 2zM18 20a1 1 0 1 0 0-2 1 1 0 0 0 0 2z',
-  planning: 'M4 6.5A1.5 1.5 0 0 1 5.5 5h13A1.5 1.5 0 0 1 20 6.5v12a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 18.5zM4 10h16M8.5 3v4M15.5 3v4',
-  von: 'M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M18 6l-2.5 2.5M8.5 15.5 6 18',
-}
-const Badge = ({ n }: { n: number }) => (n > 0 ? <span className="side-badge">{n}</span> : null)
-/** Adressen die onder Beheer vallen (het menu-item licht dan op). */
-const BEHEER = ['/beheer', '/relaties', '/facturen', '/cijfers', '/instellingen', '/regels', '/mails', '/inbox', '/portaal']
+/** Het menu (29/12/2026, visueel ontwerp): pictogram + één woord. `on` = adressen waarbij het oplicht. */
+const MENU: { label: string; to: string; icon: IconName; phone?: boolean; on: RegExp }[] = [
+  { label: 'Overzicht', to: '/overzicht', icon: 'home', phone: true, on: /^\/overzicht/ },
+  { label: 'Projecten', to: '/projecten', icon: 'kast', phone: true, on: /^\/projecten/ },
+  { label: 'Bestellen', to: '/bestellingen', icon: 'cart', phone: true, on: /^\/(bestellingen|facturen\?.*tab=aankoop)/ },
+  { label: 'Agenda', to: '/agenda', icon: 'cal', phone: true, on: /^\/(agenda|opdrachten|capaciteit|taken)/ },
+  { label: 'Relaties', to: '/relaties', icon: 'people', on: /^\/relaties/ },
+]
+const BEHEER = /^\/(beheer|cijfers|instellingen|regels|mails|inbox|portaal|facturen(?!.*tab=aankoop))/
 
 /**
- * Kader van de app (29/12/2026, voorstel "nieuwe flow"): links een vast menu met Overzicht · Bestellingen · Agenda, daaronder de lopende
- * projecten (goud = aantal punten waarvoor jij aan zet bent), onderaan VON en Beheer. Op de gsm: kopbalk + vier tabs onderaan.
+ * Kader van de app: op de computer een smalle balk links met pictogrammen, op de gsm een kopbalk en vier tabs onderaan.
+ * Onderaan de balk: VON (vraag stellen) en Beheer (rood getal = iets met de systemen).
  */
 export function Layout() {
   useEffect(() => startToday(), [])
   const wide = useWide()
   const loc = useLocation()
-  const today = useToday<Item>().data
-  const projects = useActiveProjects().data
-  const orders = (today?.items ?? []).filter((f) => (f.kind === 'bestelling' || f.kind === 'levertijd') && f.prio < 3).length
-  const count: Record<string, number> = { inkoop: orders, von: (today?.items ?? []).filter((f) => f.kind === 'von_voorstel').length }
-  const items = modules.filter((m) => m.inMenu !== false)
-  // menu-item licht ook op voor zijn andere adressen (Agenda: opdrachten, capaciteit; Bestellingen: aankoopfacturen)
-  const curTab = new URLSearchParams(loc.search).get('tab')
-  const isOn = (m: (typeof modules)[number]) => loc.pathname === m.path || (m.also ?? []).some((a) => {
-    const [path, q] = a.split('?')
-    return loc.pathname === path && (new URLSearchParams(q ?? '').get('tab') ?? null) === (curTab ?? null)
-  })
-  const here = decodeURIComponent(loc.pathname.match(/^\/projecten\/([^/]+)/)?.[1] ?? '')
-  const beheerOn = BEHEER.includes(loc.pathname) && !items.some(isOn)
-  const vraag = <button className="side-ask" onClick={() => window.dispatchEvent(new Event('von-open'))}>Vraag</button>
+  const items = useToday<Item>().data?.items ?? []
+  const at = loc.pathname + loc.search
+  const system = items.filter((f) => isSystem(f) && f.prio < 3).length
+  const ask = () => window.dispatchEvent(new Event('von-open'))
 
   const page = (
     <main>
@@ -63,26 +52,17 @@ export function Layout() {
     </main>
   )
   const extra = <>{loc.pathname !== '/von' && <Von />}<ToastHost /></>
+  const entry = (m: (typeof MENU)[number], cls: string) => <Link key={m.to} to={m.to} className={cls + (m.on.test(at) ? ' on' : '')} aria-current={m.on.test(at) ? 'page' : undefined}><Icon n={m.icon} /><span>{m.label}</span></Link>
 
   if (wide) return (
     <div className="shell wide">
-      <aside className="side">
-        <Link to="/overzicht" className="side-logo" aria-label="Overzicht"><img src={logo} alt="Vonstruct" /></Link>
-        <div className="side-tools"><SearchButton /><NewMenu /></div>
-        <nav aria-label="Menu">
-          {items.map((m) => <NavLink key={m.id} to={m.path} className={isOn(m) ? 'side-a on' : 'side-a'}><span>{m.label}</span><Badge n={count[m.id] ?? 0} /></NavLink>)}
-        </nav>
-        <nav aria-label="Projecten" className="side-projects">
-          <Link to="/projecten" className={'side-h' + (loc.pathname === '/projecten' ? ' on' : '')}>Projecten</Link>
-          {(projects ?? []).map((p) => (
-            <Link key={p.project_id} to={`/projecten/${encodeURIComponent(p.project_code)}`} className={here === p.project_code ? 'side-a on' : 'side-a'} title={`${p.project_code}${p.title ? ' · ' + p.title : ''}`}>
-              <span>{p.client_name ?? p.title ?? p.project_code}</span><Badge n={openPoints(today?.items, p.project_code)} />
-            </Link>
-          ))}
-        </nav>
-        <nav aria-label="VON en beheer" className="side-foot">
-          <div className="side-von"><Link to="/von" className={loc.pathname === '/von' ? 'side-a on' : 'side-a'}><span>VON</span><Badge n={count.von} /></Link>{loc.pathname !== '/von' && vraag}</div>
-          <Link to="/beheer" className={beheerOn ? 'side-a on' : 'side-a'}><span>Beheer</span></Link>
+      <aside className="rail">
+        <Link to="/overzicht" className="rail-logo" aria-label="Vonstruct, naar Overzicht">V</Link>
+        <div className="rail-tools"><NewMenu /><SearchButton /></div>
+        <nav aria-label="Menu">{MENU.map((m) => entry(m, 'rail-a'))}</nav>
+        <nav aria-label="VON en beheer" className="rail-foot">
+          {loc.pathname === '/von' ? <Link to="/von" className="rail-a on" aria-current="page"><Icon n="von" /><span>VON</span></Link> : <button className="rail-a" onClick={ask}><Icon n="von" /><span>VON</span></button>}
+          <Link to="/beheer" className={'rail-a' + (BEHEER.test(at) ? ' on' : '')}><Icon n="gear" /><span>Beheer</span>{system > 0 && <span className="rail-n">{system}</span>}</Link>
         </nav>
       </aside>
       <div className="shell-main">{page}</div>
@@ -90,25 +70,17 @@ export function Layout() {
     </div>
   )
 
-  const tabs = [...items, ...modules.filter((m) => m.id === 'von')]
   return (
     <div className="shell">
       <header className="topbar">
         <Link to="/overzicht" className="topbar-home" aria-label="Overzicht"><img className="topbar-logo" src={logo} alt="Vonstruct" /></Link>
         <NewMenu />
         <SearchButton />
-        <Link to="/beheer" className="tb-avatar" aria-label="Beheer" title="Beheer">OV</Link>
+        {loc.pathname !== '/von' && <button className="tb-ico" onClick={ask} aria-label="Vraag het aan VON"><Icon n="von" /></button>}
+        <Link to="/beheer" className="tb-ico" aria-label="Beheer"><Icon n="gear" />{system > 0 && <span className="rail-n">{system}</span>}</Link>
       </header>
       {page}
-      <nav className="tabbar" aria-label="Menu">
-        {tabs.map((m) => (
-          <NavLink key={m.id} to={m.path} className={isOn(m) || (m.id === 'controltower' && !!here) ? 'on' : ''}>
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={TAB_ICON[m.id]} /></svg>
-            <span>{m.label}</span>
-            {(count[m.id] ?? 0) > 0 && <span className="tab-badge">{count[m.id]}</span>}
-          </NavLink>
-        ))}
-      </nav>
+      <nav className="tabbar" aria-label="Menu">{MENU.filter((m) => m.phone).map((m) => entry(m, ''))}</nav>
       {extra}
     </div>
   )

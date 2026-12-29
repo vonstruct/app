@@ -8,7 +8,7 @@ const { chromium } = require('playwright')
 
 const BASE = process.env.BASE ?? 'http://localhost:4173/'
 const ROUTES = [
-  '#/beheer', '#/overzicht?v=von',
+  '#/beheer', '#/overzicht?v=ophalen', '#/overzicht?v=mails', '#/overzicht?v=betalen',
   '#/overzicht', '#/von', '#/von?tab=gedaan', '#/von?tab=team', '#/inbox', '#/agenda', '#/opdrachten', '#/capaciteit', '#/taken',
   '#/bestellingen', '#/bestellingen?tab=mailbox', '#/facturen', '#/facturen?tab=aankoop',
   '#/projecten', '#/projecten/209901', '#/projecten/209901?tab=ontwerp', '#/projecten/209901?tab=geld', '#/projecten/209901?tab=uitvoering',
