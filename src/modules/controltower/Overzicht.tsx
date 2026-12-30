@@ -1,43 +1,28 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo } from 'react'
 import { Link, Navigate, useSearchParams } from 'react-router'
 import { HoursQuickAdd } from '../../core/Hours'
 import { Icon } from '../../core/icons'
 import { PageHead, Tiles, type TileItem } from '../../core/kit'
 import { ProjectThumb, useProjectImages } from '../../core/ProjectThumb'
-import { invokeAgenda } from '../../core/supabase'
 import { ErrorBox, Loading } from '../../core/ui'
 import { gatesOf, usePhases } from '../../core/projects'
 import { useActiveProjects } from '../../core/activeProjects'
 import { isLate, type Rubriek } from '../bestellingen/groups'
 import { useDocCount } from '../bestellingen/store'
 import { PointCards, usePointActions, useRooms } from '../punten/points'
+import { BigProject, Geld, Recent, usePayables, Week, useWeekEvents } from './OverzichtDelen'
 
 /**
  * Overzicht (29/12/2026, "het moet allemaal aan elkaar hangen"): de projecten met hun volgende stap, en deuren naar de andere pagina's met wat daar ligt.
+ * Daaronder (30/12/2026) de blokken uit OverzichtDelen: grote projectkaart, komende 7 dagen, geld, net gebeurd.
  * Hier staat niets dat ergens anders thuishoort; enkel losse punten zonder project of pagina staan onderaan.
  */
-const iso = (d: Date) => d.toLocaleDateString('sv-SE', { timeZone: 'Europe/Brussels' })
-/** Klantafspraken van vandaag en morgen: enkel het aantal, de rest staat in Agenda. */
-function useVisits() {
-  const [v, setV] = useState<{ n: number; today: boolean }>({ n: 0, today: false })
-  useEffect(() => {
-    const from = new Date(); from.setHours(0, 0, 0, 0)
-    const to = new Date(from.getTime() + 2 * 864e5)
-    invokeAgenda({ body: { action: 'list', from: from.toISOString(), to: to.toISOString() } }).then(({ data }) => {
-      type E = { start: string; end: string; customer?: { name?: string } | null }
-      const l = ((data as { events?: E[] } | null)?.events ?? []).filter((e) => e.customer?.name && new Date(e.end) > new Date() && new Date(e.start) < to)
-      setV({ n: l.length, today: l.some((e) => iso(new Date(e.start)) === iso(new Date())) })
-    }, () => undefined)
-  }, [])
-  return v
-}
-
 /** oude links naar een tegel van het vorige Overzicht */
 const OLD: Record<string, string> = { ophalen: '/bestellingen?v=ophalen', bestellen: '/bestellingen', mails: '/inbox', betalen: '/geld', von: '/von' }
 
 export function Overzicht() {
   const projects = useActiveProjects(), phases = usePhases()
-  const r = useRooms(), a = usePointActions(), docs = useDocCount(), visits = useVisits()
+  const r = useRooms(), a = usePointActions(), docs = useDocCount(), week = useWeekEvents(), pay = usePayables(), visits = week.visits
   const [params, setParams] = useSearchParams()
   const images = useProjectImages((projects.data ?? []).map((p) => p.project_code))
   const old = OLD[params.get('v') ?? '']
@@ -60,6 +45,8 @@ export function Overzicht() {
   // nog niet geladen of mislukt: geen getal (dus ook niet "niets")
   const shown = r.ready ? doors : doors.map((d) => (d.key === 'agenda' ? d : { ...d, n: undefined, late: false }))
   const gates = gatesOf(phases.data ?? [])
+  // tot twee projecten: grote kaarten met de fasen; meer: compacte kaarten naast elkaar
+  const big = (projects.data?.length ?? 0) <= 2
   const active = new Set((projects.data ?? []).map((p) => p.project_code))
   // punten van een project staan in het project; enkel wat nergens anders thuishoort komt hier (prijslijsten: Beheer)
   const loose = r.rest.filter((f) => !(f.project_code && active.has(f.project_code)) && f.kind !== 'leverancier')
@@ -68,7 +55,12 @@ export function Overzicht() {
       <PageHead title="Overzicht"><Link to="/projecten" className="btn-plain">Alle projecten</Link></PageHead>
       {uren && <HoursQuickAdd jobId={uren} onClose={() => setParams({}, { replace: true })} onSaved={r.reload} />}
       <Tiles label="Wat er ligt" items={shown} />
-      {projects.data && phases.data ? (
+      <div className="ob-grid">
+      <div className="ob-main">
+      {projects.data && phases.data ? (big ? projects.data.map((p) => {
+          const mine = r.rest.filter((f) => f.project_code === p.project_code)
+          return <BigProject key={p.project_id} p={p} gates={gates} image={images[p.project_code]} points={{ n: mine.length, late: late(mine) }} cards={r.orders} />
+        }) : (
         <ul className="oc-grid" aria-label="Projecten">
           {projects.data.map((p) => {
             const cur = p.stage_sort ?? p.phase_sort ?? 0, mine = r.rest.filter((f) => f.project_code === p.project_code), to = `/projecten/${encodeURIComponent(p.project_code)}`
@@ -84,7 +76,11 @@ export function Overzicht() {
             )
           })}
         </ul>
-      ) : projects.error || phases.error ? <ErrorBox error={projects.error ?? phases.error} /> : <Loading />}
+      )) : projects.error || phases.error ? <ErrorBox error={projects.error ?? phases.error} /> : <Loading />}
+      <Week events={week.list} failed={week.failed} cards={r.orders} pay={pay.data ?? []} projects={projects.data ?? []} />
+      </div>
+      <div className="ob-side"><Geld pay={pay.data ?? []} payReady={!!pay.data} /><Recent /></div>
+      </div>
       {!r.ready && r.error && <div className="ozv-fail" role="alert"><b>Niet alles kon laden</b><p className="muted">Je punten zijn er nog, ze konden enkel niet getoond worden.</p><button className="ozv-again" onClick={r.reload}>Opnieuw</button></div>}
       {loose.length > 0 && <section className="oc-loose"><h2>Nog los</h2><PointCards list={loose} a={a} /></section>}
       {a.el}
