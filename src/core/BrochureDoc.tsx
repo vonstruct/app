@@ -9,7 +9,7 @@ export type Brochure = {
   project_code: string; title: string | null; intro: string | null; client: string | null; published: boolean; company: Company
   renders: { title: string; path: string }[]
   cabinets: { name: string; width: number; depth: number; height: number; image: string | null; text: string | null }[]
-  materials: { name: string; family: string | null; description: string | null; care: string | null; image: string | null; technical: string }[]
+  materials: { name: string; family: string | null; description: string | null; care: string | null; image: string | null; technical: string; worktop?: boolean }[]
   drawers: { n: number; brands: string | null } | null
   appliances: { title: string; description: string | null }[]
 }
@@ -21,9 +21,9 @@ export type Drawing = {
 }
 type L = 'nl' | 'en' | 'de'
 const T = {
-  nl: { doc: 'Jouw ontwerp', for: 'voor', views: 'Jouw ruimte', walls: 'Maten en binnenkant', prov: 'Voorlopige maten in mm. De eindmaten volgen na de opmeting.', closed: 'Dicht', open: 'Open', cab: 'De kasten', mat: 'Materialen', care: 'Onderhoud', drawers: 'Lades', nDrawers: (n: number) => `${n} lades met zachte sluiting`, app: 'Toestellen en sanitair', dims: 'B × D × H' },
-  en: { doc: 'Your design', for: 'for', views: 'Your space', walls: 'Dimensions and interior', prov: 'Provisional dimensions in mm. Final dimensions follow after the site survey.', closed: 'Closed', open: 'Open', cab: 'The cabinets', mat: 'Materials', care: 'Care', drawers: 'Drawers', nDrawers: (n: number) => `${n} soft-close drawers`, app: 'Appliances and sanitary', dims: 'W × D × H' },
-  de: { doc: 'Ihr Entwurf', for: 'für', views: 'Ihr Raum', walls: 'Maße und Innenansicht', prov: 'Vorläufige Maße in mm. Die endgültigen Maße folgen nach dem Aufmaß.', closed: 'Geschlossen', open: 'Offen', cab: 'Die Schränke', mat: 'Materialien', care: 'Pflege', drawers: 'Schubladen', nDrawers: (n: number) => `${n} Schubladen mit Soft-Close`, app: 'Geräte und Sanitär', dims: 'B × T × H' },
+  nl: { doc: 'Jouw ontwerp', for: 'voor', views: 'Jouw ruimte', walls: 'Maten en binnenkant', prov: 'Voorlopige maten in mm. De eindmaten volgen na de opmeting.', closed: 'Dicht', open: 'Open', cab: 'De kasten', mat: 'Materialen', top: 'Werkblad', care: 'Onderhoud', drawers: 'Lades', nDrawers: (n: number) => `${n} lades met zachte sluiting`, app: 'Toestellen en sanitair', dims: 'B × D × H' },
+  en: { doc: 'Your design', for: 'for', views: 'Your space', walls: 'Dimensions and interior', prov: 'Provisional dimensions in mm. Final dimensions follow after the site survey.', closed: 'Closed', open: 'Open', cab: 'The cabinets', mat: 'Materials', top: 'Worktop', care: 'Care', drawers: 'Drawers', nDrawers: (n: number) => `${n} soft-close drawers`, app: 'Appliances and sanitary', dims: 'W × D × H' },
+  de: { doc: 'Ihr Entwurf', for: 'für', views: 'Ihr Raum', walls: 'Maße und Innenansicht', prov: 'Vorläufige Maße in mm. Die endgültigen Maße folgen nach dem Aufmaß.', closed: 'Geschlossen', open: 'Offen', cab: 'Die Schränke', mat: 'Materialien', top: 'Arbeitsplatte', care: 'Pflege', drawers: 'Schubladen', nDrawers: (n: number) => `${n} Schubladen mit Soft-Close`, app: 'Geräte und Sanitär', dims: 'B × T × H' },
 }
 
 function Img({ path, alt, className }: { path: string; alt: string; className?: string }) {
@@ -80,7 +80,7 @@ export function BrochureDoc({ b, drawing, lang = 'nl' }: { b: Brochure; drawing?
           {b.materials.map((m, i) => (
             <div key={i} className="bro-mat">
               {m.image ? <Img path={m.image} alt={m.name} /> : <div className="bro-swatch" />}
-              <div><b>{m.name}</b>{m.family && <small>{m.family}</small>}{m.description && <p>{m.description}</p>}{m.care && <p><i>{t.care}:</i> {m.care}</p>}</div>
+              <div><b>{m.name}</b>{m.worktop && <small>{t.top}</small>}{m.family && <small>{m.family}</small>}{m.description && <p>{m.description}</p>}{m.care && <p><i>{t.care}:</i> {m.care}</p>}</div>
             </div>
           ))}
         </div>
