@@ -107,10 +107,12 @@ function Products({ items, reload }: { items: Product[]; reload: () => void }) {
             </div>
           </div>
           {edit === p.match && (
-            <form className="bro-pform" onSubmit={(e) => { e.preventDefault(); const d = new FormData(e.currentTarget); save(p, { public_name: String(d.get('n')).trim() || p.title, description: String(d.get('d')).trim() || null, specs: String(d.get('s')).trim() || null }, 'Uitleg bewaard') }}>
+            <form className="bro-pform" onSubmit={(e) => { e.preventDefault(); const d = new FormData(e.currentTarget); save(p, { public_name: String(d.get('n')).trim() || p.title, description: String(d.get('d')).trim() || null, specs: String(d.get('s')).trim() || null, power_w: d.get('w') ? Math.round(Number(d.get('w'))) : null, doc_url: String(d.get('f')).trim() || null }, 'Uitleg bewaard') }}>
               <label>Naam<input name="n" defaultValue={p.title} /></label>
               <label>Uitleg<textarea name="d" rows={4} defaultValue={p.description ?? ''} /></label>
-              <label>Kenmerken, één per regel (Geluid: 39 dB)<textarea name="s" rows={5} defaultValue={p.raw_specs ?? ''} /></label>
+              <label>Kenmerken, één per regel (Geluid: 39 dB). Vermogen apart, in watt.<textarea name="s" rows={5} defaultValue={p.raw_specs ?? ''} /></label>
+              <label>Vermogen (W)<input name="w" type="number" min="0" defaultValue={p.power_w ?? ''} /></label>
+              <label>Technische fiche (link)<input name="f" type="url" defaultValue={p.doc ?? ''} /></label>
               <button className="primary" type="submit">Bewaren</button>
             </form>
           )}
