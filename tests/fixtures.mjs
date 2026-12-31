@@ -259,3 +259,13 @@ tables.app_cost_lines = [
   { id: 'cl7', category: 'Platen', subgroup: null, sort: 6, description: 'Solid surface wit', supplier: 'Voorbeeldhout', article_no: 'W12', qty: 1, unit: 'plaat', unit_price: 298, total: 298, ordered_by: 'Vonstruct', note: 'uit eigen voorraad', details: { family: 'solid surface wit', dikte_mm: 12, werkblad: true, voorraad: true }, in_stock: true },
   { id: 'cl8', category: 'Uitbesteed', subgroup: null, sort: 7, description: 'Werkblad solid surface 12 mm', supplier: 'Werkbladfirma', article_no: null, qty: 1, unit: 'stuk', unit_price: 2900, total: 2900, ordered_by: 'Vonstruct', note: 'offerte Werkbladfirma W-001', details: { outsourcing_id: '3', werkblad: true }, in_stock: false },
 ]
+
+// presentatie met offerte: zelfde vorm als RPC brochure_offer (keuzegroep, optie, vaste regels)
+const ol = (id, title, unit_price, chapter, x = {}) => ({ id, title, description: null, qty: 1, unit_price, discount_pct: 0, vat_rate: 6, kind: 'vrij', group_name: null, opt_kind: null, opt_group: null, opt_default: true, selected: null, chapter, note: null, ...x })
+rpc.brochure_offer = { mode: 'rubriek', quote: { id: 'bq1', number: 'OFF00', title: 'Offerte keuken', status: 'verstuurd', project_code: '209901', doc_date: '2099-01-02', valid_until: '2099-02-02', client_name: 'Jan Peeters', client_address: 'Dorpsstraat 1\n1000 Brussel', included: 'Ontwerp in 3D\nLevering en plaatsing', excluded: 'Elektriciteit', planning: 'In overleg.', payment: 'Voorschot bij akkoord.', warranty: '2 jaar.', show_groups: true, company: { naam: 'Vonstruct' }, btw6: 'Woning ouder dan 10 jaar.', signature: null, lines: [
+  ol('l1', 'Kasten volgens plan', 8000, 'kasten', { description: 'Eik voorbeeld\nZachte sluiting' }), ol('l2', 'Greep messing', 11, 'kasten', { qty: 8 }), ol('l3', 'Lades', 1740, 'lades'), ol('l4', 'Werkblad solid', 4400, 'werkblad'),
+  ol('l5', 'Kookplaat', 1900, 'overig', { vat_rate: 21 }),
+  ol('l6', 'Koelkast', 900, 'toestel', { vat_rate: 21, kind: 'toestel', opt_kind: 'keuze', opt_group: 'Koelkast' }), ol('l7', 'Koelkast met vriesvak', 1150, 'toestel', { vat_rate: 21, kind: 'toestel', opt_kind: 'keuze', opt_group: 'Koelkast', opt_default: false }),
+  ol('l8', 'Zeepdispenser', 75, 'sanitair', { opt_kind: 'optie', opt_default: false }), ol('l9', 'Oven', 0, 'toestel', { note: 'bespreken', kind: 'toestel' }), ol('l10', 'Plaatsing en transport', 4100, 'dienst')] } }
+rpc.brochure_data.appliances[0].lines = ['Kookplaat']; rpc.brochure_data.appliances[1].lines = ['Koelkast']; rpc.brochure_data.appliances[2].lines = ['Oven']
+rpc.portal_my_brochures = [{ project_code: '209901', title: 'Keuken en berging' }]

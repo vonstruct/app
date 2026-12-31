@@ -84,9 +84,9 @@ export function Portal({ role, preview = false, viewAs = null }: { role: PortalR
           <Survey code={survey} lang={lang} onClose={() => setSurvey(null)} />
         ) : role === 'klant' ? (
           <>
+            <BrochureList lang={lang} preview={preview} />
             <Quotes lang={lang} preview={preview} initial={initialQuote} />
             <Aftercare lang={lang} preview={preview} />
-            <BrochureList lang={lang} preview={preview} />
             <Documents lang={lang} preview={preview} />
             <ClientProjects preview={preview} lang={lang} onSurvey={setSurvey} />
           </>

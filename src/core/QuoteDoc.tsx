@@ -22,6 +22,14 @@ export function initialChoice(lines: QLine[]) {
   for (const ls of groups.values()) { const pick = ls.find((l) => l.selected) ?? ls.find((l) => l.selected == null && l.opt_default) ?? ls[0]; if (pick?.id) c.add(pick.id) }
   return c
 }
+/** Eén keuze wijzigen: bij een keuzegroep precies één, een optie aan of uit. */
+export function toggleChoice(lines: QLine[], choice: Set<string>, l: QLine) {
+  const c = new Set(choice)
+  if (!l.id) return c
+  if (l.opt_kind === 'keuze') { for (const x of lines) if (x.opt_kind === 'keuze' && (x.opt_group ?? '') === (l.opt_group ?? '') && x.id) c.delete(x.id); c.add(l.id) }
+  else if (c.has(l.id)) c.delete(l.id); else c.add(l.id)
+  return c
+}
 export type QDoc = {
   number: string | null; title: string | null; doc_date: string | null; valid_until: string | null; client_name: string | null; client_address: string | null
   intro?: string | null; closing?: string | null; included?: string | null; excluded?: string | null; planning?: string | null; payment?: string | null; warranty?: string | null

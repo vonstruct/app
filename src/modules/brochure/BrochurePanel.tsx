@@ -4,9 +4,10 @@ import { supabase } from '../../core/supabase'
 import { useQuery } from '../../core/useQuery'
 import { ErrorBox, Loading } from '../../core/ui'
 import { toast } from '../../core/toast'
-import { printQuote } from '../../core/QuoteDoc'
+import { initialChoice, printQuote } from '../../core/QuoteDoc'
+import { QuoteSign, type PQuote } from '../../portal/QuoteSign'
 import { Icon } from '../../core/icons'
-import { BrochureDoc, Img, type Brochure, type Drawing, type Product } from '../../core/BrochureDoc'
+import { BrochureDoc, Img, type Brochure, type Drawing, type Offer, type Product } from '../../core/BrochureDoc'
 
 type View = { id: string; title: string; path: string }
 /** Gerenderde aanzichten (Exposé): hier opladen en weghalen; zelfde lijst als Documenten, soort Render. */
@@ -126,12 +127,18 @@ function Products({ items, reload }: { items: Product[]; reload: () => void }) {
 export function BrochurePanel({ project }: { project: string }) {
   const q = useQuery<Brochure>(() => supabase.rpc('brochure_data', { p_code: project }) as never, [project])
   const dq = useQuery<Drawing>(() => supabase.rpc('brochure_drawing', { p_code: project }) as never, [project])
+  const oq = useQuery<Offer>(() => supabase.rpc('brochure_offer', { p_code: project }) as never, [project])
+  const offer = oq.data, quote = offer?.quote ?? null
+  const [choice, setChoice] = useState<Set<string> | null>(null)
+  useEffect(() => { setChoice(null) }, [quote?.id])
+  const live = !!quote && ['concept', 'verstuurd'].includes(quote.status)
+  const picked = choice ?? initialChoice(quote?.lines ?? [])
   const busy = dq.data?.status === 'bezig'
   useEffect(() => { if (!busy) return; const t = setInterval(() => { dq.reload(); q.reload() }, 60000); return () => clearInterval(t) }, [busy]) // eslint-disable-line react-hooks/exhaustive-deps
   const [intro, setIntro] = useState<string | null>(null)
   if (q.loading) return <Loading />
   const b = q.data
-  const save = async (patch: Record<string, unknown>) => { const { error } = await supabase.from('projects').update(patch).eq('project_code', project); if (error) toast(error.message, 'err'); else { toast('Bewaard'); q.reload() } }
+  const save = async (patch: Record<string, unknown>) => { const { error } = await supabase.from('projects').update(patch).eq('project_code', project); if (error) toast(error.message, 'err'); else { toast('Bewaard'); q.reload(); oq.reload() } }
   const missing = (b?.materials ?? []).filter((m) => !m.image).length
   return (
     <div>
@@ -153,11 +160,15 @@ export function BrochurePanel({ project }: { project: string }) {
           <Views project={project} onChange={() => { q.reload(); dq.reload() }} />
           {dq.data && <FromDrawing project={project} d={dq.data} reload={dq.reload} />}
           {b.appliances.length > 0 && <><h3>Toestellen en sanitair</h3><p className="muted small">Foto en uitleg gelden ook voor je volgende projecten.</p><Products items={b.appliances} reload={q.reload} /></>}
+          <h3>Prijzen in de presentatie</h3>
+          <div className="seg bro-mode">{([['geen', 'Zonder prijzen'], ['totaal', 'Enkel het totaal'], ['rubriek', 'Prijs per rubriek']] as const).map(([k, l]) => <button key={k} className={(offer?.mode ?? 'geen') === k ? 'on' : ''} aria-pressed={(offer?.mode ?? 'geen') === k} onClick={() => save({ brochure_prices: k })}>{l}</button>)}</div>
+          <p className="muted small">{!quote ? 'Er is nog geen offerte. Maak ze bij Offerte; daarna verschijnen de prijzen hier.' : quote.status === 'concept' ? `Uit ${quote.number} (concept). De klant ziet prijzen en kan tekenen zodra je de offerte verstuurt.` : quote.status === 'verstuurd' ? `Uit ${quote.number}. De klant kiest zijn opties en tekent onderaan.` : `Uit ${quote.number}, aanvaard: de prijzen staan vast.`}</p>
+          <ErrorBox error={oq.error} />
           <div className="order-actions">
             <button className="primary" onClick={() => save({ brochure_published: !b.published })}>{b.published ? 'Verbergen voor de klant' : 'Publiceren in het portaal'}</button>
             <button onClick={printQuote}>Afdrukken / PDF</button>
           </div>
-          <div className="qpreview"><BrochureDoc b={b} drawing={dq.data} /></div>
+          <div className="qpreview"><BrochureDoc b={b} drawing={dq.data} offer={offer} live={live} choice={picked} onChoice={setChoice} footer={live && quote ? <QuoteSign q={quote as unknown as PQuote} choice={picked} lang="nl" onDone={() => {}} trial /> : null} /></div>
         </>
       )}
     </div>

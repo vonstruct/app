@@ -117,6 +117,18 @@ function QuoteEditor({ q, company, btw6, onChange, onGenerate, busy }: { q: Quot
     const { error } = await supabase.from('quote_lines').insert({ quote_id: q.id, sort, title: kind === 'toestel' ? 'Toestel' : kind === 'info' ? 'Info, bv. 5 jaar garantie op de toestellen' : opt === 'keuze' ? 'Alternatief' : opt === 'optie' ? 'Optie' : 'Nieuwe regel', qty: 1, unit_price: 0, vat_rate: vat ?? std, kind: opt ? 'vrij' : kind, opt_kind: opt, opt_group: grp, opt_default: opt === 'keuze' ? !ls.some((l) => l.opt_kind === 'keuze' && l.opt_group === grp) : opt === 'optie' ? false : true })
     if (error) toast(error.message, 'err'); else { lines.reload(); onChange() }
   }
+  /** Extra mogelijkheid bij een regel (bv. een andere koelkast): beide worden een keuzegroep, de klant kiest er één. */
+  const addAlternative = async (l: Line) => {
+    const g = l.opt_kind === 'keuze' ? l.opt_group : prompt('Waarvoor is deze keuze? De klant ziet deze naam.', l.title.split(/[\s,]/)[0])?.trim()
+    if (!g) return
+    if (l.opt_kind !== 'keuze' && ls.some((x) => x.opt_kind === 'keuze' && x.opt_group === g)) return toast(`"${g}" bestaat al. Klik "+ Alternatief" bij die keuze, of neem een andere naam.`, 'err')
+    if (l.opt_kind !== 'keuze') {
+      const { error } = await supabase.from('quote_lines').update({ opt_kind: 'keuze', opt_group: g, opt_default: true }).eq('id', l.id)
+      if (error) return toast(error.message, 'err')
+    }
+    const { error } = await supabase.from('quote_lines').insert({ quote_id: q.id, sort: l.sort, title: `Alternatief ${g}`, qty: l.qty, unit_price: 0, vat_rate: l.vat_rate, kind: l.kind === 'groep' ? 'vrij' : l.kind, group_name: l.group_name, opt_kind: 'keuze', opt_group: g, opt_default: false })
+    if (error) toast(error.message, 'err'); else { toast('Alternatief toegevoegd: vul naam en prijs in'); lines.reload(); onChange() }
+  }
   const removeLine = async (l: Line) => {
     if (!confirm(`Regel "${l.title}" weghalen?`)) return
     const { error } = await supabase.from('quote_lines').delete().eq('id', l.id)
@@ -221,6 +233,7 @@ function QuoteEditor({ q, company, btw6, onChange, onGenerate, busy }: { q: Quot
                   {l.opt_kind && <label className="qcheck"><input type="checkbox" disabled={!editable} checked={l.opt_default} onChange={(e) => saveL(l.id, { opt_default: e.target.checked })} /> {l.opt_kind === 'keuze' ? 'standaardkeuze' : 'standaard aangevinkt'}</label>}
                   {!l.source && l.kind !== 'dienst' && <input disabled={!editable} placeholder="leverancier (voor de bestelling)" defaultValue={l.supplier ?? ''} onBlur={(e) => e.target.value !== (l.supplier ?? '') && saveL(l.id, { supplier: e.target.value || null })} />}
                   {!l.source && <label className="qcheck" title="Na akkoord als bestelling klaarzetten"><input type="checkbox" disabled={!editable} checked={l.order_needed ?? ['toestel', 'sanitair', 'werkblad', 'vrij'].includes(l.kind ?? '')} onChange={(e) => saveL(l.id, { order_needed: e.target.checked })} /> bestellen</label>}
+                  {editable && l.kind !== 'info' && <button type="button" onClick={() => addAlternative(l)}>+ Alternatief</button>}
                   {l.selected != null && <span className={'jo-pill ' + (l.selected ? 'ok' : 'muted')}>{l.selected ? 'gekozen door klant' : 'niet gekozen'}</span>}
                 </div>
               </div>
