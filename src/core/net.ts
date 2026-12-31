@@ -5,7 +5,7 @@
  * 3. trage of mislukte verzoeken worden genoteerd (tabel perf_log); drie of meer per dag = melding op Vandaag.
  * 2 en 3 enkel voor de beheerder (aangezet door Layout), niet in het portaal.
  */
-const READ_RPC = /^(today_page|today_items|nav_counts|project_page|report_page|my_|cost_search2|brochure_data|brochure_drawing|latest_free|next_free|next_quote_number|admin_partner_|package_preview|partner_order_json|plate_families_overview|plate_materials_list|portal_my_|portal_survey|portal_aftercare|portal_client_visits|portal_has_login|project_needed_by|project_vat)/
+const READ_RPC = /^(today_page|today_items|nav_counts|project_page|report_page|my_|cost_search2|brochure_data|brochure_drawing|brochure_offer|latest_free|next_free|next_quote_number|admin_partner_|package_preview|partner_order_json|plate_families_overview|plate_materials_list|portal_my_|portal_survey|portal_aftercare|portal_client_visits|portal_has_login|project_needed_by|project_vat)/
 /** wijzigingen die Vandaag niet veranderen */
 const QUIET = /^(perf_log|ct_snooze|rpc\/today_refresh)$/
 const SLOW_MS = 3000
