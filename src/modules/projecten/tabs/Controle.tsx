@@ -8,7 +8,7 @@ import { ItemWhere } from '../../../core/ItemWhere'
 
 type Row = {
   id: string; level: string; code: string; message: string; cabinet: string | null; part: string | null; resolved: boolean; resolution: string | null
-  normal?: boolean; code_label?: string | null
+  normal?: boolean; code_label?: string | null; project_ignored?: boolean
 }
 
 /** Meldingen uit PaletteCAD. "Beslag zonder artikelnummer" los je hier op door het een eigen artikel te maken. */
@@ -16,15 +16,13 @@ export function Controle({ dvId, compact }: { dvId: string; compact?: boolean })
   const q = useQuery<Row[]>(() => supabase.from('app_checks').select('*').eq('design_version_id', dvId).order('level'), [dvId])
   const [msg, setMsg] = useState<string | null>(null)
   const [busy, setBusy] = useState<string | null>(null)
-  // een soort melding normaal maken (of terug melden): geldt voor alle projecten, ook in Rekenregels → Meldingen
-  const setNormal = async (r: Row, normal: boolean) => {
-    setBusy(r.code)
-    const { error } = await supabase.from('check_settings').upsert({ code: r.code, normal }, { onConflict: 'code' })
+  // negeren geldt enkel in dit project (31/12/2026); voor alle projecten: Rekenregels → Meldingen.
+  // een fout = enkel die ene melding, een opmerking ("let op") = heel de soort in dit project
+  const ignore = async (r: Row, on: boolean) => {
+    setBusy(r.id)
+    const { error } = await supabase.rpc('project_check_ignore', { p_dv: dvId, p_code: r.code, p_message: on && r.level !== 'fout' ? '' : r.message, p_on: on })
     setBusy(null)
-    const what = r.code_label || r.code
-    setMsg(error ? 'Bewaren mislukt: ' + error.message
-      : normal ? `"${what}" is normaal: telt niet meer mee als opmerking (alle projecten). Terugzetten: "toch melden" of Rekenregels → Meldingen.`
-      : `"${what}" telt weer mee als opmerking.`)
+    setMsg(error ? 'Bewaren mislukt: ' + error.message : on ? 'Genegeerd, enkel in dit project.' : 'Telt weer mee in dit project.')
     q.reload()
   }
   if (q.loading && !q.data) return <Loading />
@@ -47,7 +45,7 @@ export function Controle({ dvId, compact }: { dvId: string; compact?: boolean })
         filter={false}
         empty="Geen meldingen"
         columns={[
-          { key: 'level', label: 'Niveau', render: (r) => r.resolved ? <span className="badge ok">{r.normal && r.code !== 'GEEN_ARTIKELNR' ? 'normaal' : 'opgelost'}</span> : <span className={r.level === 'fout' ? 'badge bad' : 'badge warn'}>{r.level}</span> },
+          { key: 'level', label: 'Niveau', render: (r) => r.resolved ? <span className="badge ok">{r.project_ignored ? 'genegeerd' : r.normal && r.code !== 'GEEN_ARTIKELNR' ? 'normaal' : 'opgelost'}</span> : <span className={r.level === 'fout' ? 'badge bad' : 'badge warn'}>{r.level}</span> },
           { key: 'part', label: 'Onderdeel', render: (r) => r.part ? <>{r.part} {r.code === 'GEEN_ARTIKELNR' && <ItemWhere dvId={dvId} name={r.part} />}</> : null },
           { key: 'cabinet', label: 'Kast' },
           { key: 'message', label: 'Melding', render: (r) => <span className={r.resolved ? 'muted' : undefined}>{r.message}</span> },
@@ -56,15 +54,15 @@ export function Controle({ dvId, compact }: { dvId: string; compact?: boolean })
               r.resolved ? (
                 <>
                   <span className="ok-text">{r.resolution}</span>
-                  {r.normal && r.code !== 'GEEN_ARTIKELNR' && (
-                    <><span className="muted"> · </span><button className="link small" disabled={busy === r.code} onClick={() => setNormal(r, false)} title="Deze soort melding weer als opmerking tellen (alle projecten)">toch melden</button></>
+                  {r.project_ignored && (
+                    <><span className="muted"> · </span><button className="link small" disabled={busy === r.id} onClick={() => ignore(r, false)}>toch melden</button></>
                   )}
                 </>
               ) : r.code === 'GEEN_ARTIKELNR' && r.part ? (
                 <OwnArticleEditor articleNo={null} description={r.part} supplier={null} onSaved={(m) => { setMsg(m); q.reload() }} />
               ) : (
-                <button className="link" disabled={busy === r.code} onClick={() => setNormal(r, true)} title="Deze soort melding is normaal: blijft zichtbaar, telt niet meer mee als opmerking (alle projecten)">
-                  Is normaal, niet meer tellen
+                <button className="link" disabled={busy === r.id} onClick={() => ignore(r, true)} title={r.level === 'fout' ? 'Enkel deze melding, enkel in dit project' : 'Alle meldingen van deze soort, enkel in dit project'}>
+                  {r.level === 'fout' ? 'Negeren in dit project' : 'Deze soort negeren in dit project'}
                 </button>
               ),
           },
