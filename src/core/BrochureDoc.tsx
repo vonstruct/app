@@ -13,11 +13,17 @@ export type Brochure = {
   drawers: { n: number; brands: string | null } | null
   appliances: { title: string; description: string | null }[]
 }
+/** Beelden uit de tekening zelf (RPC brochure_drawing): renders per standpunt en vooraanzichten met maten, dicht en open. */
+export type Drawing = {
+  views: { title: string; path: string; hidden: boolean }[]
+  walls: { title: string; width: number; height: number; closed: string; open: string; hidden: boolean }[]
+  own: boolean; status?: string | null; message?: string | null; file?: string | null; saved_at?: string | null
+}
 type L = 'nl' | 'en' | 'de'
 const T = {
-  nl: { doc: 'Jouw ontwerp', for: 'voor', views: 'Aanzichten', cab: 'De kasten', mat: 'Materialen', care: 'Onderhoud', drawers: 'Lades', nDrawers: (n: number) => `${n} lades met zachte sluiting`, app: 'Toestellen en sanitair', dims: 'B × D × H' },
-  en: { doc: 'Your design', for: 'for', views: 'Views', cab: 'The cabinets', mat: 'Materials', care: 'Care', drawers: 'Drawers', nDrawers: (n: number) => `${n} soft-close drawers`, app: 'Appliances and sanitary', dims: 'W × D × H' },
-  de: { doc: 'Ihr Entwurf', for: 'für', views: 'Ansichten', cab: 'Die Schränke', mat: 'Materialien', care: 'Pflege', drawers: 'Schubladen', nDrawers: (n: number) => `${n} Schubladen mit Soft-Close`, app: 'Geräte und Sanitär', dims: 'B × T × H' },
+  nl: { doc: 'Jouw ontwerp', for: 'voor', views: 'Jouw ruimte', walls: 'Maten en binnenkant', prov: 'Voorlopige maten in mm. De eindmaten volgen na de opmeting.', closed: 'Dicht', open: 'Open', cab: 'De kasten', mat: 'Materialen', care: 'Onderhoud', drawers: 'Lades', nDrawers: (n: number) => `${n} lades met zachte sluiting`, app: 'Toestellen en sanitair', dims: 'B × D × H' },
+  en: { doc: 'Your design', for: 'for', views: 'Your space', walls: 'Dimensions and interior', prov: 'Provisional dimensions in mm. Final dimensions follow after the site survey.', closed: 'Closed', open: 'Open', cab: 'The cabinets', mat: 'Materials', care: 'Care', drawers: 'Drawers', nDrawers: (n: number) => `${n} soft-close drawers`, app: 'Appliances and sanitary', dims: 'W × D × H' },
+  de: { doc: 'Ihr Entwurf', for: 'für', views: 'Ihr Raum', walls: 'Maße und Innenansicht', prov: 'Vorläufige Maße in mm. Die endgültigen Maße folgen nach dem Aufmaß.', closed: 'Geschlossen', open: 'Offen', cab: 'Die Schränke', mat: 'Materialien', care: 'Pflege', drawers: 'Schubladen', nDrawers: (n: number) => `${n} Schubladen mit Soft-Close`, app: 'Geräte und Sanitär', dims: 'B × T × H' },
 }
 
 function Img({ path, alt, className }: { path: string; alt: string; className?: string }) {
@@ -26,9 +32,12 @@ function Img({ path, alt, className }: { path: string; alt: string; className?: 
   return url ? <img src={url} alt={alt} className={className} /> : <div className={(className ?? '') + ' bro-ph'} />
 }
 
-export function BrochureDoc({ b, lang = 'nl' }: { b: Brochure; lang?: L }) {
+export function BrochureDoc({ b, drawing, lang = 'nl' }: { b: Brochure; drawing?: Drawing | null; lang?: L }) {
   const t = T[lang]
-  const hero = b.renders[0]
+  // eigen opgeladen beelden gaan voor op de automatische renders
+  const views = b.renders.length ? b.renders : (drawing?.views ?? []).filter((v) => !v.hidden)
+  const walls = (drawing?.walls ?? []).filter((w) => !w.hidden)
+  const hero = views[0]
   return (
     <article className="qdoc bro">
       <header className="bro-cover">
@@ -40,9 +49,19 @@ export function BrochureDoc({ b, lang = 'nl' }: { b: Brochure; lang?: L }) {
         </div>
       </header>
       {b.intro && <p className="qdoc-text bro-intro">{b.intro}</p>}
-      {b.renders.length > 0 && <>
+      {views.length > 0 && <>
         <h2 className="bro-h">{t.views}</h2>
-        <div className="bro-gallery">{b.renders.map((r) => <Img key={r.path} path={r.path} alt={r.title} />)}</div>
+        <div className="bro-gallery">{views.map((r) => <Img key={r.path} path={r.path} alt={r.title} />)}</div>
+      </>}
+      {walls.length > 0 && <>
+        <h2 className="bro-h">{t.walls}</h2>
+        <p className="bro-note">{t.prov}</p>
+        {walls.map((w) => (
+          <div key={w.title} className={'bro-wall' + (w.width / w.height > 1.5 ? ' wide' : '')}>
+            <figure><Img path={w.closed} alt={`${w.title}, ${t.closed}`} /><figcaption>{t.closed}</figcaption></figure>
+            <figure><Img path={w.open} alt={`${w.title}, ${t.open}`} /><figcaption>{t.open}</figcaption></figure>
+          </div>
+        ))}
       </>}
       {b.cabinets.length > 0 && <>
         <h2 className="bro-h">{t.cab}</h2>
