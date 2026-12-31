@@ -6,7 +6,7 @@ import { ErrorBox, Loading } from '../../core/ui'
 import { toast } from '../../core/toast'
 import { printQuote } from '../../core/QuoteDoc'
 import { Icon } from '../../core/icons'
-import { BrochureDoc, type Brochure, type Drawing } from '../../core/BrochureDoc'
+import { BrochureDoc, Img, type Brochure, type Drawing, type Product } from '../../core/BrochureDoc'
 
 type View = { id: string; title: string; path: string }
 /** Gerenderde aanzichten (Exposé): hier opladen en weghalen; zelfde lijst als Documenten, soort Render. */
@@ -72,12 +72,60 @@ function FromDrawing({ project, d, reload }: { project: string; d: Drawing; relo
   )
 }
 
+/** Toestellen en sanitair: echte foto en uitleg per product. Bewaard in de productlijst, dus ook voor volgende projecten. */
+function Products({ items, reload }: { items: Product[]; reload: () => void }) {
+  const [busy, setBusy] = useState('')
+  const [edit, setEdit] = useState<string | null>(null)
+  const save = async (p: Product, patch: Record<string, unknown>, msg: string) => {
+    const q = p.id ? supabase.from('brochure_products').update(patch).eq('id', p.id) : supabase.from('brochure_products').insert({ kind: p.kind === 'sanitair' ? 'sanitair' : 'toestel', match: p.match.replace(/,/g, ' '), public_name: p.title, description: p.description, ...patch })
+    const { error } = await q
+    if (error) return toast(error.message, 'err')
+    toast(msg); setEdit(null); reload()
+  }
+  const photo = async (p: Product, f: File | undefined) => {
+    if (!f) return
+    if (!/^image\/(png|jpe?g|webp)$/.test(f.type)) return toast('Enkel afbeeldingen (JPG, PNG of WEBP).', 'err')
+    setBusy(p.match)
+    const path = `producten/${crypto.randomUUID()}.${f.type.split('/')[1].replace('jpeg', 'jpg')}`
+    const up = await supabase.storage.from('project-uploads').upload(path, f, { contentType: f.type })
+    if (up.error) toast(up.error.message, 'err'); else await save(p, { image_url: path }, 'Foto bewaard')
+    setBusy('')
+  }
+  return (
+    <div className="bro-plist">
+      {items.map((p) => (
+        <div key={p.match} className="bro-pitem">
+          {p.image ? <Img path={p.image} alt="" /> : <div className="bro-noimg"><Icon n={p.kind === 'sanitair' ? 'drop' : 'oven'} /></div>}
+          <div>
+            <b>{p.title}</b>
+            <span className="muted small">{p.photo ? 'eigen foto' : p.image ? 'beeld uit de tekening' : 'nog geen foto'}</span>
+            <div className="acts">
+              <label className={'bro-up-btn' + (busy === p.match ? ' busy' : '')}><Icon n="image" />{busy === p.match ? 'Bezig…' : 'Foto'}<input type="file" accept="image/png,image/jpeg,image/webp" disabled={!!busy} onChange={(e) => { photo(p, e.target.files?.[0]); e.target.value = '' }} /></label>
+              <button aria-expanded={edit === p.match} onClick={() => setEdit(edit === p.match ? null : p.match)}>Uitleg</button>
+              {p.photo && <button onClick={() => save(p, { image_url: null }, 'Foto weggehaald')}>Foto weg</button>}
+              {p.url && <a href={p.url} target="_blank" rel="noreferrer">Fabrikant ↗</a>}
+            </div>
+          </div>
+          {edit === p.match && (
+            <form className="bro-pform" onSubmit={(e) => { e.preventDefault(); const d = new FormData(e.currentTarget); save(p, { public_name: String(d.get('n')).trim() || p.title, description: String(d.get('d')).trim() || null, specs: String(d.get('s')).trim() || null }, 'Uitleg bewaard') }}>
+              <label>Naam<input name="n" defaultValue={p.title} /></label>
+              <label>Uitleg<textarea name="d" rows={4} defaultValue={p.description ?? ''} /></label>
+              <label>Kenmerken, één per regel (Geluid: 39 dB)<textarea name="s" rows={5} defaultValue={p.raw_specs ?? ''} /></label>
+              <button className="primary" type="submit">Bewaren</button>
+            </form>
+          )}
+        </div>
+      ))}
+    </div>
+  )
+}
+
 /** Tab "Brochure": voorbeeld van de klantenbrochure (zonder prijzen), inleiding, publiceren in het portaal. */
 export function BrochurePanel({ project }: { project: string }) {
   const q = useQuery<Brochure>(() => supabase.rpc('brochure_data', { p_code: project }) as never, [project])
   const dq = useQuery<Drawing>(() => supabase.rpc('brochure_drawing', { p_code: project }) as never, [project])
   const busy = dq.data?.status === 'bezig'
-  useEffect(() => { if (!busy) return; const t = setInterval(() => dq.reload(), 60000); return () => clearInterval(t) }, [busy]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (!busy) return; const t = setInterval(() => { dq.reload(); q.reload() }, 60000); return () => clearInterval(t) }, [busy]) // eslint-disable-line react-hooks/exhaustive-deps
   const [intro, setIntro] = useState<string | null>(null)
   if (q.loading) return <Loading />
   const b = q.data
@@ -102,6 +150,7 @@ export function BrochurePanel({ project }: { project: string }) {
           </div>
           <Views project={project} onChange={() => { q.reload(); dq.reload() }} />
           {dq.data && <FromDrawing project={project} d={dq.data} reload={dq.reload} />}
+          {b.appliances.length > 0 && <><h3>Toestellen en sanitair</h3><p className="muted small">Foto en uitleg gelden ook voor je volgende projecten.</p><Products items={b.appliances} reload={q.reload} /></>}
           <div className="order-actions">
             <button className="primary" onClick={() => save({ brochure_published: !b.published })}>{b.published ? 'Verbergen voor de klant' : 'Publiceren in het portaal'}</button>
             <button onClick={printQuote}>Afdrukken / PDF</button>

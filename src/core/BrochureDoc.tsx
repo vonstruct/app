@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import logo from '../assets/vonstruct-logo.webp'
 import { supabase } from './supabase'
+import { Icon } from './icons'
 import type { Company } from './QuoteDoc'
 
 /** Klantenbrochure (zonder prijzen): renders, kasten, materialen met publieke naam/decorbeeld/onderhoud, lades, toestellen. Data = RPC brochure_data(code).
@@ -10,9 +11,11 @@ export type Brochure = {
   renders: { title: string; path: string }[]
   cabinets: { name: string; width: number; depth: number; height: number; image: string | null; text: string | null }[]
   materials: { name: string; family: string | null; description: string | null; care: string | null; image: string | null; technical: string; worktop?: boolean }[]
-  drawers: { n: number; brands: string | null } | null
-  appliances: { title: string; description: string | null }[]
+  drawers: Drawers | null
+  appliances: Product[]
 }
+export type Product = { id: number | null; kind: string; title: string; match: string; used?: boolean; description: string | null; specs?: [string, string][]; raw_specs?: string | null; image?: string | null; photo?: boolean; built_in?: boolean; url?: string | null }
+export type Drawers = { n: number; buiten?: number; binnen?: number; brands: string | null; images?: { kast?: string; buiten?: string; binnen?: string }; title?: string | null; description?: string | null; specs?: [string, string][] }
 /** Beelden uit de tekening zelf (RPC brochure_drawing): renders per standpunt en vooraanzichten met maten, dicht en open. */
 export type Drawing = {
   views: { title: string; path: string; hidden: boolean }[]
@@ -21,15 +24,34 @@ export type Drawing = {
 }
 type L = 'nl' | 'en' | 'de'
 const T = {
-  nl: { doc: 'Jouw ontwerp', for: 'voor', views: 'Jouw ruimte', walls: 'Maten en binnenkant', prov: 'Voorlopige maten in mm. De eindmaten volgen na de opmeting.', closed: 'Dicht', open: 'Open', cab: 'De kasten', mat: 'Materialen', top: 'Werkblad', care: 'Onderhoud', drawers: 'Lades', nDrawers: (n: number) => `${n} lades met zachte sluiting`, app: 'Toestellen en sanitair', dims: 'B × D × H' },
-  en: { doc: 'Your design', for: 'for', views: 'Your space', walls: 'Dimensions and interior', prov: 'Provisional dimensions in mm. Final dimensions follow after the site survey.', closed: 'Closed', open: 'Open', cab: 'The cabinets', mat: 'Materials', top: 'Worktop', care: 'Care', drawers: 'Drawers', nDrawers: (n: number) => `${n} soft-close drawers`, app: 'Appliances and sanitary', dims: 'W × D × H' },
-  de: { doc: 'Ihr Entwurf', for: 'für', views: 'Ihr Raum', walls: 'Maße und Innenansicht', prov: 'Vorläufige Maße in mm. Die endgültigen Maße folgen nach dem Aufmaß.', closed: 'Geschlossen', open: 'Offen', cab: 'Die Schränke', mat: 'Materialien', top: 'Arbeitsplatte', care: 'Pflege', drawers: 'Schubladen', nDrawers: (n: number) => `${n} Schubladen mit Soft-Close`, app: 'Geräte und Sanitär', dims: 'B × T × H' },
+  nl: { doc: 'Jouw ontwerp', for: 'voor', views: 'Jouw ruimte', walls: 'Maten en binnenkant', prov: 'Voorlopige maten in mm. De eindmaten volgen na de opmeting.', closed: 'Dicht', open: 'Open', cab: 'De kasten', mat: 'Materialen', top: 'Werkblad', care: 'Onderhoud', drawers: 'Lades', nDrawers: (n: number) => `${n} lades met zachte sluiting`, app: 'Toestellen en sanitair', outer: 'Buitenlade', inner: 'Binnenlade', outerT: 'Met het front van je keuken. Je trekt ze rechtstreeks open.', innerT: 'Zit achter een deur. Zo blijft de voorkant rustig en benut je de volle hoogte.', used: 'Tweedehands', builtIn: 'Zit achter het front van je keuken', dims: 'B × D × H' },
+  en: { doc: 'Your design', for: 'for', views: 'Your space', walls: 'Dimensions and interior', prov: 'Provisional dimensions in mm. Final dimensions follow after the site survey.', closed: 'Closed', open: 'Open', cab: 'The cabinets', mat: 'Materials', top: 'Worktop', care: 'Care', drawers: 'Drawers', nDrawers: (n: number) => `${n} soft-close drawers`, app: 'Appliances and sanitary', outer: 'Drawer with front', inner: 'Inner drawer', outerT: 'With the front of your kitchen. Opens directly.', innerT: 'Sits behind a door, so the front stays calm and the full height is used.', used: 'Second-hand', builtIn: 'Hidden behind your kitchen front', dims: 'W × D × H' },
+  de: { doc: 'Ihr Entwurf', for: 'für', views: 'Ihr Raum', walls: 'Maße und Innenansicht', prov: 'Vorläufige Maße in mm. Die endgültigen Maße folgen nach dem Aufmaß.', closed: 'Geschlossen', open: 'Offen', cab: 'Die Schränke', mat: 'Materialien', top: 'Arbeitsplatte', care: 'Pflege', drawers: 'Schubladen', nDrawers: (n: number) => `${n} Schubladen mit Soft-Close`, app: 'Geräte und Sanitär', outer: 'Schublade mit Front', inner: 'Innenschublade', outerT: 'Mit der Front Ihrer Küche. Öffnet direkt.', innerT: 'Liegt hinter einer Tür. So bleibt die Front ruhig und die volle Höhe wird genutzt.', used: 'Gebraucht', builtIn: 'Hinter der Küchenfront verborgen', dims: 'B × T × H' },
 }
 
-function Img({ path, alt, className }: { path: string; alt: string; className?: string }) {
+export function Img({ path, alt, className }: { path: string; alt: string; className?: string }) {
   const [url, setUrl] = useState<string | null>(path.startsWith('http') ? path : null)
   useEffect(() => { if (!path.startsWith('http')) supabase.storage.from('project-uploads').createSignedUrl(path, 3600).then(({ data }) => setUrl(data?.signedUrl ?? null)) }, [path])
   return url ? <img src={url} alt={alt} className={className} /> : <div className={(className ?? '') + ' bro-ph'} />
+}
+
+function Specs({ rows }: { rows?: [string, string][] }) {
+  if (!rows?.length) return null
+  return <dl className="bro-specs">{rows.map(([k, v], i) => <div key={i}>{k && <dt>{k}</dt>}<dd>{v}</dd></div>)}</dl>
+}
+/** Lades: uitleg + kast met open lades, daaronder buiten- en binnenlade elk met een eigen beeld. */
+function DrawerPart({ d, t }: { d: Drawers; t: (typeof T)[L] }) {
+  const kinds = ([['buiten', d.buiten, t.outer, t.outerT], ['binnen', d.binnen, t.inner, t.innerT]] as const).filter(([, n]) => n)
+  return <>
+    <h2 className="bro-h">{t.drawers}</h2>
+    <section className="bro-prod big">
+      {d.images?.kast && <figure><Img path={d.images.kast} alt={t.drawers} /></figure>}
+      <div><h3>{d.title ?? d.brands ?? t.nDrawers(d.n)}</h3><p>{d.description ?? t.nDrawers(d.n)}</p><Specs rows={d.specs} /></div>
+    </section>
+    {kinds.length > 0 && <div className="bro-two">{kinds.map(([k, n, name, text]) => (
+      <figure key={k}>{d.images?.[k] && <Img path={d.images[k]!} alt={name} />}<figcaption><b>{n} × {name}</b><span>{text}</span></figcaption></figure>
+    ))}</div>}
+  </>
 }
 
 export function BrochureDoc({ b, drawing, lang = 'nl' }: { b: Brochure; drawing?: Drawing | null; lang?: L }) {
@@ -85,8 +107,22 @@ export function BrochureDoc({ b, drawing, lang = 'nl' }: { b: Brochure; drawing?
           ))}
         </div>
       </>}
-      {b.drawers && b.drawers.n > 0 && <><h2 className="bro-h">{t.drawers}</h2><p className="qdoc-text">{t.nDrawers(b.drawers.n)}{b.drawers.brands ? ` · ${b.drawers.brands}` : ''}</p></>}
-      {b.appliances.length > 0 && <><h2 className="bro-h">{t.app}</h2><ul className="hdoc-items">{b.appliances.map((a, i) => <li key={i}><b>{a.title}</b>{a.description && <span> — {a.description}</span>}</li>)}</ul></>}
+      {b.drawers && b.drawers.n > 0 && <DrawerPart d={b.drawers} t={t} />}
+      {b.appliances.length > 0 && <>
+        <h2 className="bro-h">{t.app}</h2>
+        <div className="bro-prods">
+          {b.appliances.map((a, i) => (
+            <section key={i} className="bro-prod">
+              {a.image ? <figure className={a.photo ? 'photo' : ''}><Img path={a.image} alt={a.title} />{a.built_in && !a.photo && <figcaption>{t.builtIn}</figcaption>}</figure> : <div className="bro-noimg"><Icon n={a.kind === 'sanitair' ? 'drop' : 'oven'} /></div>}
+              <div>
+                <h3>{a.title}{a.used && <small>{t.used}</small>}</h3>
+                {a.description && <p>{a.description}</p>}
+                <Specs rows={a.specs} />
+              </div>
+            </section>
+          ))}
+        </div>
+      </>}
       <footer className="qdoc-foot"><span>{b.company?.adres}</span><span>{b.company?.web}</span><span>{b.company?.telefoon}</span><span>{b.company?.email}</span></footer>
     </article>
   )
