@@ -33,6 +33,19 @@ export const ruleTables: RuleTable[] = [
     newRow: { match: 'deel van de naam', public_name: 'Naam voor de klant', active: true },
   },
   {
+    section: 'Brochure',
+    table: 'cabinet_public_names',
+    title: 'Publieke namen van kasten',
+    explanation: 'Wat de klant in de brochure ziet in plaats van de naam in PaletteCAD. "Begint met" = het begin van de kastnaam (bv. OK3L); de langste die past, telt. Een kast met vooral open vakken krijgt vanzelf "met open vakken".',
+    columns: [
+      { key: 'match', label: 'Begint met', width: 160 },
+      { key: 'public_name', label: 'Naam voor de klant' },
+      { key: 'active', label: 'Actief', type: 'bool', width: 70 },
+    ],
+    orderBy: 'match',
+    newRow: { match: 'begin van de naam', public_name: 'Naam voor de klant', active: true },
+  },
+  {
     section: 'Offerte',
     table: 'quote_line_templates',
     title: 'Vaste regels op elke offerte',

@@ -3,7 +3,8 @@ import logo from '../assets/vonstruct-logo.webp'
 import { supabase } from './supabase'
 import type { Company } from './QuoteDoc'
 
-/** Klantenbrochure (zonder prijzen): renders, kasten, materialen met publieke naam/decorbeeld/onderhoud, lades, toestellen. Data = RPC brochure_data(code). */
+/** Klantenbrochure (zonder prijzen): renders, kasten, materialen met publieke naam/decorbeeld/onderhoud, lades, toestellen. Data = RPC brochure_data(code).
+ * Renders = gerenderde aanzichten uit de Exposé van het tekenprogramma; kastbeelden en kleuren worden bij elke upload getekend (31/12/2026). */
 export type Brochure = {
   project_code: string; title: string | null; intro: string | null; client: string | null; published: boolean; company: Company
   renders: { title: string; path: string }[]
@@ -14,9 +15,9 @@ export type Brochure = {
 }
 type L = 'nl' | 'en' | 'de'
 const T = {
-  nl: { doc: 'Jouw ontwerp', for: 'voor', cab: 'De kasten', mat: 'Materialen', care: 'Onderhoud', drawers: 'Lades', nDrawers: (n: number) => `${n} lades met zachte sluiting`, app: 'Toestellen en sanitair', dims: 'B × D × H' },
-  en: { doc: 'Your design', for: 'for', cab: 'The cabinets', mat: 'Materials', care: 'Care', drawers: 'Drawers', nDrawers: (n: number) => `${n} soft-close drawers`, app: 'Appliances and sanitary', dims: 'W × D × H' },
-  de: { doc: 'Ihr Entwurf', for: 'für', cab: 'Die Schränke', mat: 'Materialien', care: 'Pflege', drawers: 'Schubladen', nDrawers: (n: number) => `${n} Schubladen mit Soft-Close`, app: 'Geräte und Sanitär', dims: 'B × T × H' },
+  nl: { doc: 'Jouw ontwerp', for: 'voor', views: 'Aanzichten', cab: 'De kasten', mat: 'Materialen', care: 'Onderhoud', drawers: 'Lades', nDrawers: (n: number) => `${n} lades met zachte sluiting`, app: 'Toestellen en sanitair', dims: 'B × D × H' },
+  en: { doc: 'Your design', for: 'for', views: 'Views', cab: 'The cabinets', mat: 'Materials', care: 'Care', drawers: 'Drawers', nDrawers: (n: number) => `${n} soft-close drawers`, app: 'Appliances and sanitary', dims: 'W × D × H' },
+  de: { doc: 'Ihr Entwurf', for: 'für', views: 'Ansichten', cab: 'Die Schränke', mat: 'Materialien', care: 'Pflege', drawers: 'Schubladen', nDrawers: (n: number) => `${n} Schubladen mit Soft-Close`, app: 'Geräte und Sanitär', dims: 'B × T × H' },
 }
 
 function Img({ path, alt, className }: { path: string; alt: string; className?: string }) {
@@ -27,7 +28,7 @@ function Img({ path, alt, className }: { path: string; alt: string; className?: 
 
 export function BrochureDoc({ b, lang = 'nl' }: { b: Brochure; lang?: L }) {
   const t = T[lang]
-  const [hero, ...more] = b.renders
+  const hero = b.renders[0]
   return (
     <article className="qdoc bro">
       <header className="bro-cover">
@@ -39,7 +40,10 @@ export function BrochureDoc({ b, lang = 'nl' }: { b: Brochure; lang?: L }) {
         </div>
       </header>
       {b.intro && <p className="qdoc-text bro-intro">{b.intro}</p>}
-      {more.length > 0 && <div className="bro-gallery">{more.map((r) => <Img key={r.path} path={r.path} alt={r.title} />)}</div>}
+      {b.renders.length > 0 && <>
+        <h2 className="bro-h">{t.views}</h2>
+        <div className="bro-gallery">{b.renders.map((r) => <Img key={r.path} path={r.path} alt={r.title} />)}</div>
+      </>}
       {b.cabinets.length > 0 && <>
         <h2 className="bro-h">{t.cab}</h2>
         <div className="bro-grid">

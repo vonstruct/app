@@ -1467,9 +1467,11 @@ summary.vd-h::-webkit-details-marker { display: none; }
 /* Brochure */
 .bro-cover { position: relative; background: #000; color: #fff; min-height: 220px; display: flex; align-items: flex-end; overflow: hidden; }
 .bro-hero { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: .7; }
-.bro-cover-text { position: relative; padding: 32px 44px; } .bro-cover h1 { font: 600 30px Jost, Arial, sans-serif; margin: 14px 0 4px; color: #fff; } .bro-cover p { margin: 0; color: #e8e2cf; }
+.bro-cover:has(.bro-hero)::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(0,0,0,.88), rgba(0,0,0,.6) 45%, rgba(0,0,0,.1)); } .bro-cover-text { position: relative; z-index: 1; padding: 32px 44px; } .bro-cover h1 { font: 600 30px Jost, Arial, sans-serif; margin: 14px 0 4px; color: #fff; } .bro-cover p { margin: 0; color: #e8e2cf; }
 .bro-intro { font-size: 14px; margin-top: 22px !important; }
-.bro-gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; margin: 18px 44px 0; } .bro-gallery img { width: 100%; border-radius: 6px; }
+.bro-gallery { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 0 44px; } .bro-gallery > * { width: 100%; border-radius: 6px; break-inside: avoid; } .bro-gallery > :first-child { grid-column: 1 / -1; }
+.bro-up { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 14px 0; } .bro-up-btn { display: inline-flex; align-items: center; gap: 8px; padding: 10px 16px; border: 1px dashed #c9a24a; border-radius: 10px; background: #fff; cursor: pointer; font-weight: 500; } .bro-up-btn svg { width: 18px; height: 18px; } .bro-up-btn input { position: absolute; opacity: 0; width: 1px; height: 1px; } .bro-up-btn:focus-within { outline: 2px solid #c9a24a; } .bro-up-btn.busy { opacity: .6; }
+.bro-up-item { display: inline-flex; align-items: center; gap: 6px; padding: 6px 6px 6px 12px; border-radius: 999px; background: #fff; border: 1px solid #e4e0d5; } .bro-up-item button { border: 0; background: none; padding: 2px 8px; min-height: 0; font-size: 16px; line-height: 1; cursor: pointer; }
 .bro-h { font: 600 18px Jost, Arial, sans-serif; margin: 28px 44px 10px; color: #8a6d1d; border-bottom: 1px solid #c9a24a; padding-bottom: 6px; }
 .bro-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; margin: 0 44px; }
 .bro-card { border: 1px solid #eee; border-radius: 8px; padding: 10px; display: flex; flex-direction: column; gap: 4px; break-inside: avoid; } .bro-card img { width: 100%; }
