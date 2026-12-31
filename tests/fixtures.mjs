@@ -206,6 +206,7 @@ const tables = {
     { id: 'ck1', code: 'GEEN_ARTIKELNR', level: 'let op', part: 'Greep 400', message: 'Artikelnummer ontbreekt', resolved: false, resolution: null, normal: false, code_label: 'Beslag zonder artikelnummer' },
     { id: 'ck2', code: 'LOSSE_PLAAT', level: 'let op', part: null, message: '3 platen staan los, niet in een kast', resolved: true, resolution: 'Normaal: losse platen zijn plinten, paslatten …', normal: true, code_label: 'Platen los, niet in een kast' },
     { id: 'ck3', code: 'GEEN_DEELNUMMER', level: 'let op', part: null, message: 'Plaat zonder deelnummer: Legplank', resolved: false, resolution: null, normal: false, code_label: 'Plaat zonder deelnummer' },
+    { id: 'ck4', code: 'GEEN_DEELNUMMER', level: 'let op', part: 'Bodem', cabinet: 'Kast 2', message: 'Plaat zonder deelnummer: Bodem', resolved: false, resolution: null, normal: false, code_label: 'Plaat zonder deelnummer' },
   ],
   check_settings: [{ code: 'LOSSE_PLAAT', label: 'Platen los, niet in een kast', normal: true, note: 'losse platen zijn plinten, paslatten …' }, { code: 'GEEN_DEELNUMMER', label: 'Plaat zonder deelnummer', normal: false, note: null }],
   app_capacity_weeks: capacity,

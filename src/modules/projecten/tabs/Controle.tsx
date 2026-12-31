@@ -6,7 +6,25 @@ import { ErrorBox, Loading } from '../../../core/ui'
 
 type Row = {
   id: string; level: string; code: string; message: string; cabinet: string | null; part: string | null; resolved: boolean; resolution: string | null
-  normal?: boolean; code_label?: string | null; project_ignored?: boolean
+  normal?: boolean; code_label?: string | null; project_ignored?: boolean; cabinets?: string[]
+}
+
+/** Platen zonder deelnummer: één regel met het aantal en de kasten, niet één regel per plaat (31/12/2026). */
+function groupPartNumbers(rows: Row[]): Row[] {
+  const out: Row[] = []
+  for (const resolved of [false, true]) {
+    const hit = rows.filter((r) => r.code === 'GEEN_DEELNUMMER' && r.resolved === resolved)
+    if (hit.length === 0) continue
+    const per = new Map<string, number>()
+    for (const r of hit) per.set(r.cabinet || 'los, niet in een kast', (per.get(r.cabinet || 'los, niet in een kast') ?? 0) + 1)
+    out.push({
+      ...hit[0], part: null, cabinet: null,
+      message: hit.length === 1 ? '1 plaat heeft nog geen deelnummer' : `${hit.length} platen hebben nog geen deelnummer`,
+      cabinets: [...per].map(([k, n]) => `${k} (${n})`),
+    })
+  }
+  // wat nog open staat eerst
+  return [...rows.filter((r) => r.code !== 'GEEN_DEELNUMMER'), ...out].sort((a, b) => Number(a.resolved) - Number(b.resolved))
 }
 
 /** Meldingen uit PaletteCAD: enkel tekenfouten. Een artikel zonder nummer is geen tekenfout (herkend op naam); prijzen vul je in bij Offerte › Aanvullen (31/12/2026). */
@@ -24,7 +42,7 @@ export function Controle({ dvId, compact }: { dvId: string; compact?: boolean })
     q.reload()
   }
   if (q.loading && !q.data) return <Loading />
-  const rows = (q.data ?? []).filter((r) => r.code !== 'GEEN_ARTIKELNR')
+  const rows = groupPartNumbers((q.data ?? []).filter((r) => r.code !== 'GEEN_ARTIKELNR'))
   const open = rows.filter((r) => !r.resolved)
   // op het Overzicht van de versie: enkel tonen als er meldingen zijn
   if (compact && rows.length === 0) return null
@@ -45,7 +63,12 @@ export function Controle({ dvId, compact }: { dvId: string; compact?: boolean })
           { key: 'level', label: 'Niveau', render: (r) => r.resolved ? <span className="badge ok">{r.project_ignored ? 'genegeerd' : r.normal ? 'normaal' : 'opgelost'}</span> : <span className={r.level === 'fout' ? 'badge bad' : 'badge warn'}>{r.level}</span> },
           { key: 'part', label: 'Onderdeel' },
           { key: 'cabinet', label: 'Kast' },
-          { key: 'message', label: 'Melding', render: (r) => <span className={r.resolved ? 'muted' : undefined}>{r.message}</span> },
+          { key: 'message', label: 'Melding', render: (r) => (
+            <>
+              <span className={r.resolved ? 'muted' : undefined}>{r.message}</span>
+              {r.cabinets && <details className="small muted"><summary>In welke kasten?</summary>{r.cabinets.join(' · ')}</details>}
+            </>
+          ) },
           {
             key: 'fix', label: 'Oplossen', render: (r) =>
               r.resolved ? (
